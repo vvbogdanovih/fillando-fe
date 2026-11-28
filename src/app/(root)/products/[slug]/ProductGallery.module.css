@@ -1,0 +1,111 @@
+.window {
+	position: fixed;
+	left: 50%;
+	top: 50%;
+	width: min(calc(100vw - 1.5rem), 88rem);
+	height: min(88dvh, 66rem);
+	transform: translate(-50%, -50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.window[data-state='open'] {
+		animation: expand 350ms cubic-bezier(0.25, 0.58, 0.25, 1);
+	}
+	.window[data-state='closed'] {
+		animation: collapse 270ms cubic-bezier(0.35, 0, 0.25, 1) both;
+	}
+}
+@keyframes expand {
+	from {
+		left: var(--photo-x);
+		top: var(--photo-y);
+		width: var(--photo-width);
+		height: var(--photo-height);
+	}
+}
+@keyframes collapse {
+	to {
+		left: var(--photo-x);
+		top: var(--photo-y);
+		width: var(--photo-width);
+		height: var(--photo-height);
+	}
+}
+
+.fadingPhoto {
+	opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.fadingPhoto {
+		animation: fadePhoto 340ms ease-in-out;
+	}
+}
+@keyframes fadePhoto {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+.controls {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.controls button {
+	pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.window[data-state='open'] .controls {
+		opacity: 1;
+		transform: translateY(0);
+		transition:
+			opacity 150ms ease-out 200ms,
+			transform 150ms ease-out 200ms;
+	}
+	@starting-style {
+		.window[data-state='open'] .controls {
+			opacity: 0;
+			transform: translateY(4px);
+		}
+	}
+	.window[data-state='closed'] .controls {
+		opacity: 0;
+		transform: translateY(3px);
+		transition:
+			opacity 80ms ease-in,
+			transform 80ms ease-in;
+	}
+}
+
+.card {
+	--zoom-transition: 480ms cubic-bezier(0.32, 0.05, 0.18, 1);
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: min(72cqw, 90cqh);
+	height: min(72cqw, 90cqh);
+	overflow: hidden;
+	border-radius: var(--radius);
+	background: var(--background);
+	box-shadow: 0 3px 18px rgb(0 0 0 / 8%);
+}
+.expanded {
+	width: 100%;
+	height: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.settle > img {
+		transition: transform var(--zoom-transition);
+	}
+	.settle {
+		transition:
+			transform 450ms ease-out,
+			opacity 450ms ease-out,
+			filter 450ms ease-out,
+			width var(--zoom-transition),
+			height var(--zoom-transition);
+	}
+}
