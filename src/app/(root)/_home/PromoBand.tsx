@@ -13,10 +13,10 @@ export function PromoBand({ band }: { band: NonNullable<StorefrontContent['band'
 	return (
 		<section
 			aria-label={band.title}
-			className='relative isolate my-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 overflow-hidden rounded-[20px] bg-[#0f172a] bg-[image:radial-gradient(90%_160%_at_100%_0,rgba(24,144,219,.5),transparent_62%)] px-5 py-5 text-[#e8f1f6] md:px-8 md:py-6'
+			className='relative isolate flex flex-wrap items-center justify-between gap-x-6 gap-y-4 overflow-hidden rounded-[20px] bg-[#0f172a] bg-[image:radial-gradient(90%_160%_at_100%_0,rgba(24,144,219,.5),transparent_62%)] px-5 py-5 text-[#e8f1f6] md:px-8 md:py-6'
 		>
 			<CardAurora />
-			<div>
+			<div className='min-w-[min(100%,13rem)] flex-1'>
 				<h2 className='font-display text-lg leading-tight font-semibold text-white'>
 					{band.title}
 				</h2>

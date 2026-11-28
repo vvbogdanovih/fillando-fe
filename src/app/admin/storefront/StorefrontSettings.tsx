@@ -39,9 +39,9 @@ function contentProblem(content: StorefrontContent) {
 	if (!banner.button_label.trim() || !internalHref(banner.button_href))
 		return 'Банер: кнопці потрібні підпис і адреса на цьому сайті, що починається з «/».'
 	if (!side_promo.title.trim() || !side_promo.button_label.trim())
-		return 'Картка праворуч: потрібні заголовок і підпис кнопки.'
+		return 'Промокартка: потрібні заголовок і підпис кнопки.'
 	if (side_promo.action === 'link' && !internalHref(side_promo.button_href ?? ''))
-		return 'Картка праворуч: адреса на цьому сайті, що починається з «/».'
+		return 'Промокартка: адреса на цьому сайті, що починається з «/».'
 	if (
 		band &&
 		(!band.title.trim() || !band.button_label.trim() || !internalHref(band.button_href))
@@ -353,11 +353,11 @@ function SettingsForm({
 						</label>
 					</div>
 				</section>
-				<section className={ui.card} aria-label='Картка праворуч від банера'>
+				<section className={ui.card} aria-label='Промокартка перед футером'>
 					<div>
-						<h2 className={ui.cardTitle}>Картка праворуч від банера</h2>
+						<h2 className={ui.cardTitle}>Промокартка перед футером</h2>
 						<p className={ui.hint}>
-							Друга пропозиція поруч із банером: форма оптової заявки або перехід на
+							Кнопка відкриває форму оптової заявки або веде на
 							сторінку сайту.
 						</p>
 					</div>
@@ -426,12 +426,11 @@ function SettingsForm({
 						)}
 					</div>
 				</section>
-				<section className={ui.card} aria-label='Смуга між стрічками'>
+				<section className={ui.card} aria-label='Картка з посиланням перед футером'>
 					<div>
-						<h2 className={ui.cardTitle}>Смуга між стрічками</h2>
+						<h2 className={ui.cardTitle}>Картка з посиланням перед футером</h2>
 						<p className={ui.hint}>
-							Вузька смуга на всю ширину між «Новинками» й добірками — наприклад,
-							прайс-лист.
+							Посилання під добірками товарів, наприклад на прайс-лист.
 						</p>
 					</div>
 					<label className='flex items-center gap-2 text-sm'>

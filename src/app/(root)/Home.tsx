@@ -1,3 +1,7 @@
+import Image from 'next/image'
+import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
+import { productsCount } from '@/common/utils'
 import { CACHE_TAGS } from '@/common/constants/cache-tags.constants'
 import { API_URLS, SITE_NAME, UI_URLS } from '@/common/constants'
 import { serverFetch } from '@/common/utils/server-fetch.utils'
@@ -17,7 +21,7 @@ import type { StorefrontContent, StorefrontPublic } from '@/app/admin/storefront
 import { loadCategoryLandings } from './catalog/catalog-hub.server'
 import { CollectionShelf } from './_home/CollectionShelf'
 import { FeaturedProducts } from './_home/FeaturedProducts'
-import { HomeCategoryMenu, MENU_ROOTS, type MenuCategory } from './_home/HomeCategoryMenu'
+import { HomeCategoryMenu, type MenuCategory } from './_home/HomeCategoryMenu'
 import { PromoBand } from './_home/PromoBand'
 import { PromoBanner } from './_home/PromoBanner'
 import { SidePromo } from './_home/SidePromo'
@@ -78,12 +82,6 @@ async function shelfCover(
 	return { image: await categoryImage(categoryHref), count: node?.count ?? null }
 }
 
-/**
- * The home page as a marketplace's (TD-0015, owner 2026-11-09): the category menu, the banner over
- * «Аврора» and the card beside it, then «Новинки» in one row, the band and the collections as
- * shelves — a dark cover and the cards beside it, no product twice on the page (owner,
- * 2026-11-14). Every text is «Вітрина» copy — no product or category is written here.
- */
 export const Home = async () => {
 	// The newest products of the whole public catalogue, one card each (TD-0013; owner, 2026-11-14).
 	// The same address as the catalogue hub's «Новинки» (`stripUrl`), with the same tags: one Data
@@ -105,7 +103,7 @@ export const Home = async () => {
 	])
 	const [categories, collections] = await Promise.all([
 		Promise.all(
-			links.slice(0, MENU_ROOTS).map(
+			links.map(
 				async (link): Promise<MenuCategory> => ({
 					href: link.href,
 					label: link.label,
@@ -124,28 +122,82 @@ export const Home = async () => {
 		}))
 	)
 
+	const banner = settings?.banner ?? OFFLINE_BANNER
+
 	return (
-		<div className='container mx-auto max-w-7xl px-4'>
-			<div className='grid gap-4 py-4 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)_280px]'>
+		<div className='container mx-auto max-w-7xl px-4 pb-12 lg:pb-16'>
+			<div className='grid gap-4 py-4 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)]'>
 				<HomeCategoryMenu
 					categories={categories}
 					onSale={onSale.length > 0}
 					newest={newest.length > 0}
 				/>
-				<PromoBanner banner={settings?.banner ?? OFFLINE_BANNER} />
-				{settings && (
-					<div className='grid md:col-span-2 lg:col-span-1'>
-						<SidePromo promo={settings.side_promo} />
-					</div>
-				)}
+				<PromoBanner banner={banner} categories={categories} />
 			</div>
 			{/* One eager card: on a computer the row's photos are one size and the first one painted
 			    is the page's LCP (lazy, it cost ~0.5 s in Lighthouse, 2026-11-11); on a phone the row
 			    is below the fold, so more preloads would only compete with the CSS and the fonts. */}
 			{newest.length > 0 && <FeaturedProducts items={newest} layout='rail' eagerCards={1} />}
-			{settings?.band && <PromoBand band={settings.band} />}
+			{categories.length > 0 && (
+				<section aria-labelledby='home-categories-title' className='py-5'>
+					<div className='mb-4 flex items-center justify-between gap-4'>
+						<h2
+							id='home-categories-title'
+							className='font-display text-lg font-semibold md:text-xl'
+						>
+							Категорії товарів
+						</h2>
+						{categories.length > 3 && (
+							<Link
+								href={UI_URLS.CATALOG.ROOT}
+								className='text-primary-strong text-sm font-semibold'
+							>
+								Усі категорії →
+							</Link>
+						)}
+					</div>
+					<div className='grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]'>
+						{categories.slice(0, 3).map(category => {
+							const root = tree.find(node => node.href === category.href)
+							return (
+								<Link
+									key={category.href}
+									href={category.href}
+									className='group bg-card hover:border-primary flex min-h-24 items-center gap-4 overflow-hidden rounded-2xl border pr-4 transition-colors md:min-h-36'
+								>
+									{category.image && (
+										<div className='relative w-1/3 shrink-0 self-stretch'>
+											<Image
+												src={category.image}
+												alt=''
+												fill
+												sizes='(min-width: 768px) 140px, 33vw'
+												className='object-cover'
+											/>
+										</div>
+									)}
+									<div className={category.image ? 'min-w-0' : 'min-w-0 pl-5'}>
+										<h3 className='font-display text-base font-semibold md:text-lg'>
+											{category.label}
+										</h3>
+										{root && (
+											<p className='text-muted-foreground mt-1 text-sm'>
+												{productsCount(root.count)}
+											</p>
+										)}
+									</div>
+									<ArrowRight
+										aria-hidden
+										className='text-primary-strong ml-auto size-4 shrink-0'
+									/>
+								</Link>
+							)
+						})}
+					</div>
+				</section>
+			)}
 			{shelves.length > 0 && (
-				<div className='space-y-10 pt-4 pb-12'>
+				<div className='space-y-10 pt-4'>
 					{shelves.map(({ collection, items, cover }, index) => (
 						<CollectionShelf
 							key={collection.id}
@@ -162,6 +214,12 @@ export const Home = async () => {
 							shift={(0.15 + index * 0.37) % 1}
 						/>
 					))}
+				</div>
+			)}
+			{settings && (
+				<div className={`mt-6 grid gap-4 ${settings.band ? 'lg:grid-cols-2' : ''}`}>
+					{settings.band && <PromoBand band={settings.band} />}
+					<SidePromo promo={settings.side_promo} />
 				</div>
 			)}
 		</div>
