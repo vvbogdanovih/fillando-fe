@@ -4,13 +4,12 @@ import { memo, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
-import { useInfiniteQuery, keepPreviousData } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Check, ImageOff, Loader2, Search, ShoppingCart } from 'lucide-react'
 import { Input } from '@/common/components/ui/input'
 import { useCartStore } from '@/common/store/useCartStore'
 import { mapCartErrorMessage } from '@/common/utils/cart-error.utils'
 import { cn } from '@/common/utils/shad-cn.utils'
-import { MANUFACTURERS } from '@/common/constants'
 import { priceSheetApi } from './price-sheet.api'
 import type { AdminVariant } from './price-sheet.schema'
 import { priceSheetSections, priceSheetSummary, type PriceSheetSection } from './price-sheet.utils'
@@ -32,7 +31,13 @@ function formatDate(iso: string | null): string {
 const TH =
 	'sticky top-16 z-10 bg-gray-50 px-3 py-2 text-left text-xs font-medium tracking-wide text-gray-500 uppercase'
 
-export const PriceSheet = () => {
+export const PriceSheet = ({
+	categories = []
+}: {
+	categories?: { id: string; label: string }[]
+}) => {
+	const [category, setCategory] = useState('')
+	const [inStock, setInStock] = useState(false)
 	const [search, setSearch] = useState('')
 	const [debouncedSearch, setDebouncedSearch] = useState('')
 
@@ -52,15 +57,20 @@ export const PriceSheet = () => {
 		isFetchingNextPage,
 		refetch
 	} = useInfiniteQuery({
-		queryKey: ['price-sheet', debouncedSearch],
+		queryKey: ['price-sheet', debouncedSearch, category, inStock],
 		queryFn: ({ pageParam }) =>
-			priceSheetApi.getAll({ q: debouncedSearch, page: pageParam, limit: LIMIT }),
+			priceSheetApi.getAll({
+				q: debouncedSearch,
+				category_id: category,
+				in_stock: inStock,
+				page: pageParam,
+				limit: LIMIT
+			}),
 		initialPageParam: 1,
 		getNextPageParam: (lastPage, allPages) => {
 			const loaded = allPages.reduce((n, p) => n + p.items.length, 0)
 			return loaded < lastPage.total ? allPages.length + 1 : undefined
 		},
-		placeholderData: keepPreviousData,
 		staleTime: 60_000
 	})
 
@@ -88,42 +98,70 @@ export const PriceSheet = () => {
 	return (
 		<div className='w-full'>
 			<div className='flex flex-wrap items-center justify-between gap-3'>
-				<div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
-					<div>
-						<h1 className='text-2xl font-semibold text-gray-900'>Прайс-лист</h1>
-						<p className='mt-1 text-sm text-gray-500'>
-							Кожна категорія — зі своїми характеристиками. Спочатку ті, що в
-							наявності.
-						</p>
-					</div>
-					<div className='flex flex-wrap items-center gap-2'>
-						{MANUFACTURERS.map(m => (
-							<button
-								key={m.name}
-								type='button'
-								title={m.name}
-								onClick={() => setSearch(prev => (prev === m.name ? '' : m.name))}
-								className={cn(
-									'flex h-14 items-center rounded-lg border px-5 transition-colors',
-									search === m.name
-										? 'border-primary bg-primary/10'
-										: 'border-gray-200 bg-white hover:bg-gray-50'
-								)}
-							>
-								<BrandLogo name={m.name} logo={m.logo} />
-							</button>
-						))}
-					</div>
+				<div>
+					<h1 className='text-2xl font-semibold text-gray-900'>Прайс-лист</h1>
+					<p className='mt-1 text-sm text-gray-500'>
+						Кожна категорія — зі своїми характеристиками. Спочатку ті, що в
+						наявності.
+					</p>
 				</div>
 				<div className='relative w-full max-w-xs'>
 					<Search className='pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400' />
 					<Input
 						value={search}
 						onChange={e => setSearch(e.target.value)}
+						aria-label='Пошук у прайс-листі'
 						placeholder='Пошук за назвою, артикулом…'
 						className='border-gray-200 bg-white pl-9 text-gray-900'
 					/>
 				</div>
+			</div>
+
+			<div className='mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border bg-white p-3 text-sm'>
+				{categories.length > 0 && (
+					<label className='flex min-w-0 flex-wrap items-center gap-2'>
+						Категорія
+						<select
+							className='max-w-full rounded-lg border px-3 py-2'
+							value={category}
+							onChange={event => setCategory(event.target.value)}
+						>
+							<option value=''>Усі категорії</option>
+							{categories.map(option => (
+								<option key={option.id} value={option.id}>
+									{option.label}
+								</option>
+							))}
+						</select>
+					</label>
+				)}
+				<label className='flex cursor-pointer items-center gap-2'>
+					<input
+						type='checkbox'
+						checked={inStock}
+						onChange={event => setInStock(event.target.checked)}
+					/>
+					Лише в наявності
+				</label>
+				{(category || inStock || search) && (
+					<button
+						type='button'
+						className='text-primary-strong underline'
+						onClick={() => {
+							setCategory('')
+							setInStock(false)
+							setSearch('')
+							setDebouncedSearch('')
+						}}
+					>
+						Скинути фільтри
+					</button>
+				)}
+				{status === 'success' && (
+					<span className='text-muted-foreground sm:ml-auto'>
+						Знайдено позицій: {total}
+					</span>
+				)}
 			</div>
 
 			{status === 'pending' ? (
@@ -230,7 +268,7 @@ const Row = memo(function Row({
 							height={40}
 							loading='lazy'
 							unoptimized
-							className='absolute top-0 left-0 h-10 w-10 origin-top-left cursor-zoom-in rounded-[2px] border border-gray-200 object-cover transition-transform duration-150 group-hover:z-30 group-hover:scale-[8] group-hover:border-gray-300 group-hover:shadow-2xl'
+							className='absolute top-0 left-0 h-10 w-10 origin-top-left cursor-zoom-in rounded-[2px] border border-gray-200 object-cover transition-transform duration-150 hover:z-30 hover:scale-[4] hover:border-gray-300 hover:shadow-xl'
 						/>
 					) : (
 						<div className='flex h-10 w-10 items-center justify-center rounded-[2px] border border-gray-200 bg-gray-50 text-gray-300'>
@@ -361,22 +399,6 @@ const MobileCard = memo(function MobileCard({
 		</li>
 	)
 })
-
-function BrandLogo({ name, logo }: { name: string; logo: string }) {
-	const [errored, setErrored] = useState(false)
-	if (errored) {
-		return <span className='text-xs font-medium whitespace-nowrap text-gray-700'>{name}</span>
-	}
-	// eslint-disable-next-line @next/next/no-img-element
-	return (
-		<img
-			src={logo}
-			alt={name}
-			className='h-9 w-auto max-w-[150px] object-contain'
-			onError={() => setErrored(true)}
-		/>
-	)
-}
 
 const AddToCartButton = memo(function AddToCartButton({ item }: { item: AdminVariant }) {
 	const addItem = useCartStore(s => s.addItem)

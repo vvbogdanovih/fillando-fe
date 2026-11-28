@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -144,13 +144,10 @@ describe('Home', () => {
 		})
 		render((await Home()) as ReactElement)
 
-		// The banner's title is the page's H1, its accent highlighted inside it.
-		const h1 = screen.getByRole('heading', { level: 1 })
-		expect(h1).toHaveTextContent('Усе для того, що ви створюєте')
-		expect(screen.getByText('створюєте').tagName).toBe('SPAN')
-		expect(screen.getByRole('link', { name: 'До каталогу' })).toHaveAttribute(
+		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Філамент')
+		expect(screen.getByRole('link', { name: 'Переглянути категорію' })).toHaveAttribute(
 			'href',
-			'/catalog'
+			'/filament'
 		)
 		// The menu as in the sketch: the hub's «Акції» and «Новинки», the tree's first level with the
 		// categories' own photos, then the catalogue and the price sheet.
@@ -317,11 +314,38 @@ describe('Home', () => {
 		expect(links).toHaveLength(12)
 		expect(links[9]).toBe('Категорія 9')
 		expect(links[10]).toBe('Усі товари')
-		// Photos are read for the shown categories only.
+		// The banner rotates through every root, including those beyond the menu limit.
 		const photoReads = serverFetch.mock.calls.filter(([path]) =>
 			String(path).startsWith('/categories/slug/')
 		)
-		expect(photoReads).toHaveLength(10)
+		expect(photoReads).toHaveLength(14)
+	})
+
+	it('rotates the category and its link together every five seconds', async () => {
+		vi.useFakeTimers()
+		try {
+			getCategoryNavLinks.mockResolvedValue([
+				{ href: '/one', label: 'Перша' },
+				{ href: '/two', label: 'Друга' }
+			])
+			serverFetch.mockResolvedValue(listing(0))
+			readStorefrontSettings.mockResolvedValue({ ...content, collections: [] })
+			render((await Home()) as ReactElement)
+			for (const [label, href] of [
+				['Перша', '/one'],
+				['Друга', '/two'],
+				['Перша', '/one']
+			]) {
+				expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(label)
+				expect(screen.getByRole('link', { name: 'Переглянути категорію' })).toHaveAttribute(
+					'href',
+					href
+				)
+				act(() => vi.advanceTimersByTime(5000))
+			}
+		} finally {
+			vi.useRealTimers()
+		}
 	})
 
 	it('shows no band when «Вітрина» switched it off', async () => {

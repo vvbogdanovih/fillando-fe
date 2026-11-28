@@ -49,6 +49,8 @@ export type AdminVariantsList = z.infer<typeof adminVariantsListSchema>
 
 export interface AdminVariantsQuery {
 	q?: string
+	category_id?: string
+	in_stock?: boolean
 	page?: number
 	limit?: number
 }

@@ -125,7 +125,7 @@ it('edits the home page copy and sends it whole: strip, banner, side card, no ba
 	fireEvent.change(within(banner).getByLabelText(/Виділити в заголовку/), {
 		target: { value: 'майстерні' }
 	})
-	const promo = screen.getByRole('region', { name: 'Картка праворуч від банера' })
+	const promo = screen.getByRole('region', { name: 'Промокартка перед футером' })
 	fireEvent.change(within(promo).getByLabelText('Кнопка відкриває'), {
 		target: { value: 'link' }
 	})

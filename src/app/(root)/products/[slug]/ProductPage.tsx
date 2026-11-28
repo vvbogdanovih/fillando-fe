@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import Image from 'next/image'
+import { ProductGallery } from './ProductGallery'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -78,7 +78,6 @@ export const ProductPage = ({
 		staleTime: PRODUCT_STALE_TIME
 	})
 
-	const [currentIndex, setCurrentIndex] = useState(0)
 	const [quantity, setQuantity] = useState(1)
 	const [isAdding, setIsAdding] = useState(false)
 	const [addError, setAddError] = useState<string | null>(null)
@@ -117,12 +116,6 @@ export const ProductPage = ({
 		})
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [viewedVariantId])
-
-	const prev = useCallback(
-		() => setCurrentIndex(i => (i - 1 + images.length) % images.length),
-		[images.length]
-	)
-	const next = useCallback(() => setCurrentIndex(i => (i + 1) % images.length), [images.length])
 
 	useEffect(() => {
 		return () => {
@@ -299,111 +292,13 @@ export const ProductPage = ({
 			/>
 
 			<div className='flex flex-col gap-8 lg:flex-row'>
-				{/* Image gallery */}
-				<div className='flex flex-col gap-3 lg:w-1/2'>
-					<div className='bg-muted relative aspect-square overflow-hidden rounded-xl'>
-						{/* The one thing about a refill a photo cannot show: there is no spool in
-						    the box. It sits on the image because that is where the eye lands. */}
-						{photoBadge && (
-							<span className='absolute top-3 left-3 z-10 rounded-full bg-black/85 px-3 py-1 text-xs font-medium text-white'>
-								{photoBadge}
-							</span>
-						)}
-						<div className='absolute inset-4'>
-							<div className='relative h-full w-full overflow-hidden rounded-lg'>
-								{images.length > 0 ? (
-									images.map((img, i) => (
-										<Image
-											key={img}
-											src={img}
-											alt={`${displayName} ${i + 1}`}
-											fill
-											className={cn(
-												'object-contain transition-opacity duration-300',
-												i === currentIndex ? 'opacity-100' : 'opacity-0',
-												isArchived && 'grayscale'
-											)}
-											sizes='(max-width: 1024px) 100vw, 50vw'
-											preload={i === 0}
-											fetchPriority={i === 0 ? 'high' : undefined}
-										/>
-									))
-								) : (
-									<div className='flex h-full w-full items-center justify-center'>
-										<span className='text-muted-foreground text-sm'>
-											Немає фото
-										</span>
-									</div>
-								)}
-							</div>
-						</div>
-						{images.length > 1 && (
-							<>
-								<button
-									onClick={prev}
-									className='absolute top-1/2 left-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60'
-									aria-label='Попереднє фото'
-								>
-									‹
-								</button>
-								<button
-									onClick={next}
-									className='absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60'
-									aria-label='Наступне фото'
-								>
-									›
-								</button>
-								{/* 24x24 hit areas (target-size) wrapping the smaller visible dots.
-								    bottom-0 keeps the dots optically where bottom-2 put them. */}
-								<div className='absolute bottom-0 left-1/2 flex -translate-x-1/2'>
-									{images.map((_, i) => (
-										<button
-											key={i}
-											type='button'
-											onClick={() => setCurrentIndex(i)}
-											aria-label={`Перейти до фото ${i + 1}`}
-											aria-current={i === currentIndex ? 'true' : undefined}
-											className='flex h-6 w-6 items-center justify-center'
-										>
-											<span
-												className={cn(
-													'block h-1.5 rounded-full transition-all',
-													i === currentIndex
-														? 'w-4 bg-white'
-														: 'w-1.5 bg-white/50'
-												)}
-											/>
-										</button>
-									))}
-								</div>
-							</>
-						)}
-					</div>
-					{images.length > 1 && (
-						<div className='flex gap-2 overflow-x-auto'>
-							{images.map((img, i) => (
-								<button
-									key={i}
-									onClick={() => setCurrentIndex(i)}
-									className={cn(
-										'relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors',
-										i === currentIndex
-											? 'border-primary'
-											: 'border-border hover:border-muted-foreground'
-									)}
-								>
-									<Image
-										src={img}
-										alt={`${displayName} ${i + 1}`}
-										fill
-										className='object-cover'
-										sizes='64px'
-									/>
-								</button>
-							))}
-						</div>
-					)}
-				</div>
+				<ProductGallery
+					key={variant.id}
+					images={images}
+					name={displayName}
+					badge={photoBadge}
+					archived={isArchived}
+				/>
 
 				{/* Product info */}
 				<div className='flex flex-col gap-5 lg:w-1/2'>
