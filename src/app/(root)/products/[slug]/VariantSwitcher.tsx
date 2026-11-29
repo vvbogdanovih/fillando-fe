@@ -78,7 +78,7 @@ export const VariantSwitcher = ({ variants, currentSlug, axisLabel }: VariantSwi
 			{useSwatches ? (
 				<div className='flex flex-wrap gap-2'>{choices}</div>
 			) : (
-				<details className='group rounded-md border'>
+				<details className='group relative rounded-md border bg-white'>
 					<summary className='flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm [&::-webkit-details-marker]:hidden'>
 						<span>
 							{current ? (variantLabel(current) ?? current.name) : 'Оберіть варіант'}
@@ -87,7 +87,7 @@ export const VariantSwitcher = ({ variants, currentSlug, axisLabel }: VariantSwi
 					</summary>
 					<nav
 						aria-label={axisLabel}
-						className='max-h-[360px] overflow-y-auto border-t p-1'
+						className='absolute inset-x-0 top-full z-20 mt-1 max-h-[360px] overflow-y-auto rounded-md border bg-white p-1 shadow-md'
 					>
 						{choices}
 					</nav>
