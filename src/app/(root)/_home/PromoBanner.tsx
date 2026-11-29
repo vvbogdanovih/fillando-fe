@@ -78,22 +78,37 @@ export function PromoBanner({
 						{banner.eyebrow}
 					</p>
 				)}
-				<h1
-					key={category?.href}
-					className='motion-safe:animate-in motion-safe:fade-in font-display text-2xl leading-tight font-bold tracking-tight text-balance motion-safe:duration-500 md:text-[34px]'
-				>
-					{at < 0 ? (
-						title
-					) : (
-						<>
-							{title.slice(0, at)}
-							<span className='bg-linear-to-r from-[#19e6b3] to-[#1890db] bg-clip-text text-transparent'>
-								{banner.accent}
-							</span>
-							{title.slice(at + banner.accent.length)}
-						</>
+				<div className='font-display grid grid-cols-[minmax(0,1fr)] text-2xl leading-tight font-bold tracking-tight text-balance md:text-[34px]'>
+					{/* All titles share one grid cell so the tallest sets its height at this width. */}
+					{categories.map(
+						item =>
+							item.href !== category?.href && (
+								<span
+									key={item.href}
+									aria-hidden
+									className='invisible col-start-1 row-start-1'
+								>
+									{item.href === banner.button_href ? banner.title : item.label}
+								</span>
+							)
 					)}
-				</h1>
+					<h1
+						key={category?.href}
+						className='motion-safe:animate-in motion-safe:fade-in col-start-1 row-start-1 motion-safe:duration-500'
+					>
+						{at < 0 ? (
+							title
+						) : (
+							<>
+								{title.slice(0, at)}
+								<span className='bg-linear-to-r from-[#19e6b3] to-[#1890db] bg-clip-text text-transparent'>
+									{banner.accent}
+								</span>
+								{title.slice(at + banner.accent.length)}
+							</>
+						)}
+					</h1>
+				</div>
 				{banner.text && <p className='mt-3 max-w-[42ch] opacity-85'>{banner.text}</p>}
 				<Link
 					href={category?.href ?? banner.button_href}
@@ -106,7 +121,7 @@ export function PromoBanner({
 				</Link>
 			</div>
 			{count > 1 && (
-				<div className='absolute right-4 bottom-3 flex items-center rounded-full bg-[#101827]/45 px-1 text-white backdrop-blur-md drop-shadow-sm'>
+				<div className='absolute right-4 bottom-3 flex items-center rounded-full bg-[#101827]/45 px-1 text-white drop-shadow-sm backdrop-blur-md'>
 					<button
 						type='button'
 						aria-label='Попередня категорія'
