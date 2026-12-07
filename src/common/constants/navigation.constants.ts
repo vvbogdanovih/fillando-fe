@@ -14,6 +14,8 @@ export interface NavLink {
 	id?: string
 	/** Sub-categories beyond those listed: the menu offers «Усі (N)» — the category's own page. */
 	more?: number
+	/** A root's photo from the admin — the «Каталог» panel's tile; `null`/absent is a plain tile. */
+	image?: string | null
 }
 
 /**
@@ -23,6 +25,12 @@ export interface NavLink {
 export const NAV_FULL_LINKS = 150
 /** Sub-categories listed per branch in a large catalogue; the rest are «Усі (N)». */
 export const NAV_BRANCH_LINKS = 30
+
+/** Sub-categories a root's tile in the «Каталог» panel names; the rest are «Ще N» (owner, 2026-12-07). */
+export const MENU_TILE_CHILDREN = 2
+
+/** Roots the footer lists, in the admin's order; the rest are one click away in «Увесь каталог». */
+export const FOOTER_ROOTS = 10
 
 /** The whole-catalogue entry: the common target for «до каталогу», not a fixed category. */
 export const CATALOG_NAV_LINK: NavLink = { href: UI_URLS.CATALOG.ROOT, label: 'Каталог' }

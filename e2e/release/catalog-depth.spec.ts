@@ -15,10 +15,24 @@ import {
 
 /**
  * Plan-0010 §5 «Категорія на 5+ рівні» (owner decision 31.10.2026): a category at level 5 is
- * created and moved in the admin panel, reached through the header menu — the whole tree in a
- * small catalogue, branch by branch in a large one — and its breadcrumbs, visible and structured,
- * follow it to level 6. Nothing in the code knows a level number.
+ * created and moved in the admin panel, reached from the header menu — its «Каталог» panel names
+ * a root's sub-categories (owner, 2026-12-07) and each group's hub the next level; in a large
+ * catalogue the phone's menu opens the branches on demand — and its breadcrumbs, visible and
+ * structured, follow it to level 6. Nothing in the code knows a level number.
  */
+
+/** From a group's hub down its tiles, one level per name. */
+async function walkHubs(page: Page, from: string, names: string[]) {
+	let parent = from
+	for (const name of names) {
+		await page
+			.getByRole('navigation', { name: `Розділи: ${parent}` })
+			.getByRole('link', { name: new RegExp(`^${name}`) })
+			.click()
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
+		parent = name
+	}
+}
 
 type TreeRow = { _id: string; slug: string; name: string }
 
@@ -94,13 +108,14 @@ test('a level-5 category: created and moved in the admin, in the menu and breadc
 	for (const id of ids) await publish(request, id)
 	const [sku] = (await typedDraft(request, productId)).variants
 
-	// A shopper: the header menu down to level 5, then the category's breadcrumbs.
+	// A shopper: the header menu to level 2, the hubs down to level 5, then the breadcrumbs.
 	await page.setExtraHTTPHeaders({})
 	await page.goto('/')
 	await page.getByRole('button', { name: 'Категорії каталогу' }).click()
-	await page.getByRole('link', { name: 'Рівень 5', exact: true }).click()
+	await page.getByRole('link', { name: 'Рівень 2', exact: true }).click()
+	await expect(page).toHaveURL(/\/e2e-level-2$/)
+	await walkHubs(page, 'Рівень 2', LEVELS.slice(2))
 	await expect(page).toHaveURL(/\/e2e-level-5$/)
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Рівень 5')
 	expect(await crumbs(page)).toEqual({
 		visible: ['Головна', 'Каталог', ...LEVELS],
 		structured: ['Головна', 'Каталог', ...LEVELS]
@@ -151,16 +166,16 @@ test('a level-5 category: created and moved in the admin, in the menu and breadc
 	const product = await page.goto(`/products/${sku.slug}`)
 	expect(product?.status()).toBe(200)
 	expect((await crumbs(page)).visible).toEqual([...moved, 'Рівень 5', 'Товар п’ятого рівня'])
-	await storefrontHtml(request, '/', html => html.includes('Проміжна група'))
-	await page.goto('/')
-	await page.getByRole('button', { name: 'Категорії каталогу' }).click()
-	const between = page
-		.getByRole('listitem')
-		.filter({ has: page.getByRole('link', { name: 'Проміжна група', exact: true }) })
-	await expect(between.getByRole('link', { name: 'Рівень 5', exact: true })).toBeVisible()
+	await storefrontHtml(request, '/e2e-level-2', html => html.includes('Проміжна група'))
+	await page.goto('/e2e-level-2')
+	await walkHubs(page, 'Рівень 2', ['Проміжна група', 'Рівень 3', 'Рівень 4', 'Рівень 5'])
+	await expect(page).toHaveURL(/\/e2e-level-5$/)
 })
 
-test('a large catalogue: the menu opens a level-5 branch on demand', async ({ page, request }) => {
+test('a large catalogue: the phone menu opens a level-5 branch on demand', async ({
+	page,
+	request
+}) => {
 	const names = ['Лінива 1', 'Лінива 2', 'Лінива 3', 'Лінива 4', 'Лінива 5']
 	const ids: string[] = []
 	for (const [index, name] of names.entries())
@@ -185,24 +200,20 @@ test('a large catalogue: the menu opens a level-5 branch on demand', async ({ pa
 
 	await largeMenu(request, true)
 	try {
-		// Over 150 links: the page carries roots and their sub-categories, deeper ones load on demand.
-		await expect
-			.poll(
-				async () => {
-					await page.goto('/')
-					// The closed panel is hidden, so count the element, not the accessible link.
-					return page.locator('a', { hasText: /^Усі \(121\)/ }).count()
-				},
-				{ timeout: 30_000 }
-			)
-			.toBe(1)
-		const html = await (await request.get('http://127.0.0.1:19200/')).text()
-		expect(html).toContain('Лінива 2')
-		expect(html).not.toContain('Лінива 3')
+		// Over 150 links: the page carries roots and their sub-categories, deeper ones load on demand
+		// (the desktop panel names the first sub-categories only; a phone's menu opens the rest).
+		const html = await storefrontHtml(
+			request,
+			'/',
+			html => html.includes('Лінива 2') && !html.includes('Лінива 3')
+		)
+		expect(html).toContain('Лінива 1')
 
-		await page.getByRole('button', { name: 'Категорії каталогу' }).click()
-		for (const name of names.slice(1, 4)) {
-			await page.getByRole('button', { name: `Показати підкатегорії: ${name}` }).click()
+		await page.setViewportSize({ width: 390, height: 844 })
+		await page.goto('/')
+		await page.getByRole('button', { name: 'Меню' }).click()
+		for (const name of names.slice(0, 4)) {
+			await page.getByRole('button', { name: `Розгорнути: ${name}` }).click()
 			await expect(page.getByRole('button', { name: `Згорнути: ${name}` })).toHaveAttribute(
 				'aria-expanded',
 				'true'

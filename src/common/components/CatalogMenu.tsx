@@ -1,13 +1,13 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FocusEvent } from 'react'
 import { usePathname } from 'next/navigation'
-import { ChevronDown } from 'lucide-react'
-import { CATALOG_NAV_LINK, type NavLink } from '@/common/constants'
+import { ChevronDown, Package } from 'lucide-react'
+import { CATALOG_NAV_LINK, MENU_TILE_CHILDREN, type NavLink } from '@/common/constants'
 import { isNavLinkActive } from '@/common/utils/navigation.utils'
 import { cn } from '@/common/utils/shad-cn.utils'
-import { useLazyNav } from '@/common/hooks/useLazyNav'
 import { useCatalogTrail } from '@/common/hooks/useCatalogTrail'
 
 /** How long the panel waits before closing, so the pointer can travel from the label into it. */
@@ -17,7 +17,7 @@ const flatten = (links: readonly NavLink[]): NavLink[] =>
 	links.flatMap(link => [link, ...flatten(link.children ?? [])])
 
 /**
- * «Каталог» in the desktop header with the whole category tree in a panel under the header,
+ * «Каталог» in the desktop header with the category roots as tiles in a panel under the header,
  * instead of one header link per root category (the row overflowed and squeezed the search).
  *
  * The panel opens on mouse hover and on the chevron (a button: Enter/Space, and the tap on a touch
@@ -25,8 +25,10 @@ const flatten = (links: readonly NavLink[]): NavLink[] =>
  * (owner decision 31.10.2026). Escape closes it and returns focus to the chevron. A touch's
  * emulated mouse events are ignored (pointer events filtered by type), so one tap opens it once.
  * The label stays a plain link to `/catalog`. The links are always rendered and only hidden
- * (`invisible`, out of the Tab order while closed): the tree has to be in the HTML a crawler
- * receives, which is why the layout fetches it on the server in the first place.
+ * (`invisible`, out of the Tab order while closed): the roots and their first sub-categories have
+ * to be in the HTML a crawler receives, which is why the layout fetches them on the server. The
+ * deeper levels are not repeated on every page (owner, 2026-12-07): a crawler reaches them through
+ * `/catalog` and each group's own page, which list their sub-categories.
  */
 export function CatalogMenu({ categories }: { categories: readonly NavLink[] }) {
 	const pathname = usePathname()
@@ -124,34 +126,28 @@ export function CatalogMenu({ categories }: { categories: readonly NavLink[] }) 
 						: 'pointer-events-none invisible -translate-y-1 opacity-0'
 				)}
 			>
-				<div className='container mx-auto max-w-7xl px-4 py-6'>
-					<div className='grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-8 gap-y-6'>
+				{/* Many roots scroll inside the panel rather than past the bottom of the window. */}
+				<div
+					data-lenis-prevent
+					className='container mx-auto max-h-[calc(100vh-8rem)] max-w-7xl overflow-y-auto px-4 py-5'
+				>
+					<ul className='grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3'>
 						{categories.map(link => (
-							<div key={link.href} className='min-w-0'>
-								<Link
-									href={link.href}
-									onClick={hide}
-									aria-current={
-										isNavLinkActive(pathname, link.href) ? 'page' : undefined
-									}
-									className='hover:text-primary text-foreground text-sm font-semibold break-words transition-colors'
-								>
-									{link.label}
-								</Link>
-								{link.children && (
-									<SubLinks
-										links={link.children}
-										pathname={pathname}
-										onNavigate={hide}
-									/>
-								)}
-								{link.more ? (
-									<AllLink link={link} more={link.more} onNavigate={hide} />
-								) : null}
-							</div>
+							<CategoryTile
+								key={link.href}
+								link={link}
+								pathname={pathname}
+								current={
+									trail.has(link.href) ||
+									flatten([link]).some(item =>
+										isNavLinkActive(pathname, item.href)
+									)
+								}
+								onNavigate={hide}
+							/>
 						))}
-					</div>
-					<div className='border-border mt-6 border-t pt-4'>
+					</ul>
+					<div className='border-border mt-5 border-t pt-4'>
 						<Link
 							href={CATALOG_NAV_LINK.href}
 							onClick={hide}
@@ -166,146 +162,104 @@ export function CatalogMenu({ categories }: { categories: readonly NavLink[] }) 
 	)
 }
 
-/** «Усі (N) →» under a branch whose sub-categories were not all listed (Plan-0010 D06.5). */
-function AllLink({
+/**
+ * One root of the «Каталог» panel (owner, 2026-12-07): its photo from the admin, its name, its
+ * first `MENU_TILE_CHILDREN` sub-categories and «Ще N» for the rest — the root's own page lists
+ * them. Equal tiles in a grid instead of a column per root holding its whole tree: those columns
+ * grew unevenly, the roots without sub-categories stood empty and every new root made it worse.
+ */
+function CategoryTile({
 	link,
-	more,
+	pathname,
+	current,
 	onNavigate
 }: {
 	link: NavLink
-	more: number
-	onNavigate: () => void
-}) {
-	return (
-		<Link
-			href={link.href}
-			onClick={onNavigate}
-			className='text-primary mt-1.5 inline-block text-sm hover:underline'
-		>
-			Усі ({more}) →
-		</Link>
-	)
-}
-
-/**
- * A large catalogue's branch the page does not carry (Plan-0010 D06.5): the link itself, and its
- * sub-categories once opened.
- */
-function LazyBranch({
-	link,
-	pathname,
-	onNavigate,
-	depth
-}: {
-	link: NavLink
 	pathname: string
+	current: boolean
 	onNavigate: () => void
-	depth: number
 }) {
-	const [open, setOpen] = useState(false)
-	const level = useLazyNav(link, open)
-	const listId = useId()
+	const children = link.children ?? []
+	const listed = children.slice(0, MENU_TILE_CHILDREN)
+	const rest = children.length - listed.length + (link.more ?? 0)
 	return (
-		<>
-			<button
-				type='button'
-				aria-expanded={open}
-				aria-controls={open ? listId : undefined}
-				aria-label={`${open ? 'Згорнути' : 'Показати підкатегорії'}: ${link.label}`}
-				onClick={() => {
-					setOpen(value => !value)
-					// Reopening a branch that failed to load tries again.
-					level.retry()
-				}}
-				className='text-muted-foreground hover:text-primary ml-1 inline-flex h-5 w-5 items-center justify-center rounded align-middle'
-			>
-				<ChevronDown
-					className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')}
-				/>
-			</button>
-			{open && (
-				<div id={listId} aria-busy={level.loading}>
-					{level.loading ? (
-						<p role='status' className='text-muted-foreground mt-1 text-xs'>
-							Завантаження…
-						</p>
-					) : level.failed ? (
-						<p role='alert' className='text-muted-foreground mt-1 text-xs'>
-							Не вдалося завантажити.{' '}
-							<button
-								type='button'
-								onClick={level.retry}
-								className='text-primary underline underline-offset-2'
-							>
-								Спробувати ще
-							</button>
-						</p>
-					) : (
-						<>
-							<SubLinks
-								links={level.links}
-								pathname={pathname}
-								onNavigate={onNavigate}
-								depth={depth + 1}
-							/>
-							{level.more ? (
-								<AllLink link={link} more={level.more} onNavigate={onNavigate} />
-							) : null}
-						</>
-					)}
-				</div>
+		<li
+			className={cn(
+				'bg-card flex min-w-0 gap-3 rounded-2xl border p-3 transition-colors',
+				current ? 'border-primary' : 'border-border hover:border-primary/60'
 			)}
-		</>
-	)
-}
-
-/** Sub-categories at any depth; indentation stops growing after a few levels. */
-function SubLinks({
-	links,
-	pathname,
-	onNavigate,
-	depth = 0
-}: {
-	links: readonly NavLink[]
-	pathname: string
-	onNavigate: () => void
-	depth?: number
-}) {
-	return (
-		<ul className={cn('mt-2 space-y-1.5', depth > 0 && depth < 3 && 'pl-3')}>
-			{links.map(link => (
-				<li key={link.href}>
-					<Link
-						href={link.href}
-						onClick={onNavigate}
-						aria-current={isNavLinkActive(pathname, link.href) ? 'page' : undefined}
-						className={cn(
-							'text-sm break-words transition-colors',
-							isNavLinkActive(pathname, link.href)
-								? 'text-foreground font-semibold'
-								: 'text-muted-foreground hover:text-primary'
-						)}
+		>
+			{/* The photo repeats the name's link: out of the Tab order and the accessibility tree. */}
+			<Link
+				href={link.href}
+				onClick={onNavigate}
+				tabIndex={-1}
+				aria-hidden
+				className='shrink-0'
+			>
+				{link.image ? (
+					<Image
+						src={link.image}
+						alt=''
+						width={128}
+						height={128}
+						sizes='56px'
+						className='size-14 rounded-xl object-cover'
+					/>
+				) : (
+					<span
+						data-testid='tile-placeholder'
+						className='bg-secondary text-muted-foreground flex size-14 items-center justify-center rounded-xl'
 					>
-						{link.label}
-					</Link>
-					{link.children && (
-						<SubLinks
-							links={link.children}
-							pathname={pathname}
-							onNavigate={onNavigate}
-							depth={depth + 1}
-						/>
+						<Package size={22} strokeWidth={1.6} />
+					</span>
+				)}
+			</Link>
+			<div className='min-w-0 flex-1'>
+				<Link
+					href={link.href}
+					onClick={onNavigate}
+					aria-current={isNavLinkActive(pathname, link.href) ? 'page' : undefined}
+					className='text-foreground hover:text-primary block text-sm leading-snug font-semibold break-words transition-colors'
+				>
+					{link.label}
+				</Link>
+				{/* Room for three lines in every tile, filled or not (owner, 2026-12-07): the tiles
+				    stay one size whatever a root holds. */}
+				<ul className='mt-1 flex min-h-[calc(3*1.25rem+2*0.125rem)] flex-col gap-0.5 text-[13px] leading-5'>
+					{listed.map(child => (
+						<li key={child.href} className='truncate'>
+							<Link
+								href={child.href}
+								onClick={onNavigate}
+								aria-current={
+									isNavLinkActive(pathname, child.href) ? 'page' : undefined
+								}
+								className={cn(
+									'transition-colors',
+									isNavLinkActive(pathname, child.href)
+										? 'text-foreground font-semibold'
+										: 'text-muted-foreground hover:text-primary'
+								)}
+							>
+								{child.label}
+							</Link>
+						</li>
+					))}
+					{rest > 0 && (
+						<li>
+							<Link
+								href={link.href}
+								onClick={onNavigate}
+								aria-label={`${link.label}: ще ${rest}`}
+								className='text-primary hover:underline'
+							>
+								Ще {rest} →
+							</Link>
+						</li>
 					)}
-					{link.lazy && (
-						<LazyBranch
-							link={link}
-							pathname={pathname}
-							onNavigate={onNavigate}
-							depth={depth}
-						/>
-					)}
-				</li>
-			))}
-		</ul>
+				</ul>
+			</div>
+		</li>
 	)
 }

@@ -9,6 +9,7 @@ import { SmoothScrollProvider } from '@/common/components/motion/SmoothScrollPro
 import { SITE_NAME, SITE_URL } from '@/common/constants/seo.constants'
 import { CONTACTS } from '@/common/constants/contacts.constants'
 import { getCategoryNavLinks } from '@/common/utils/navigation.utils'
+import { categoryImage } from '@/common/utils/category-image.server'
 import { StoreStrip } from '@/common/components/StoreStrip'
 import { loadStorefrontSettings } from '@/common/utils/storefront-settings.server'
 
@@ -49,9 +50,13 @@ const orgSchema = {
 export default async function Layout({ children }: { children: ReactNode }) {
 	// Fetched here, in the one server component every storefront page passes through, so the
 	// links are in the HTML a crawler receives rather than appearing after hydration.
-	const categories = await getCategoryNavLinks()
+	// The roots' photos for the «Каталог» panel's tiles: the reads the home page's menu and each
+	// category's own page make (one Data Cache entry each); a failure is a plain tile.
+	const loadCategories = getCategoryNavLinks().then(links =>
+		Promise.all(links.map(async link => ({ ...link, image: await categoryImage(link.href) })))
+	)
 	// The strip's lines are «Вітрина» copy (TD-0015); without the settings there is no strip.
-	const settings = await loadStorefrontSettings()
+	const [categories, settings] = await Promise.all([loadCategories, loadStorefrontSettings()])
 
 	return (
 		<SmoothScrollProvider>
@@ -64,7 +69,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 				<StoreStrip items={settings?.strip ?? []} />
 				<Header categories={categories} />
 				<div className='flex-1'>{children}</div>
-				<Footer categories={[...categories]} />
+				<Footer categories={categories} />
 				{/* Storefront only — admin and auth are out of scope for the ads tag. */}
 				<CookieConsentBanner />
 			</div>

@@ -442,6 +442,25 @@ navigation. The panel's links are always in the markup and only hidden while clo
 HTML of every storefront page still carries the whole tree (up to 150 links; above that two levels and lazy branches — «Large catalogue III», owner decision 30.10). «Каталог» is highlighted on `/catalog`
 and under any category; the mobile menu and the footer are unchanged.
 
+**Tiles and a column footer (2026-12-07, owner request).** With nine roots the columns of the
+panel grew unevenly (a root's whole tree under it), the roots without sub-categories stood empty
+and the second row hung below the longest column; the footer's single wrapping row of roots and
+service links ran into the logo. The panel is now a grid of equal tiles, one per root: its admin
+photo (`categoryImage`, `common/utils/category-image.server.ts` — the read the home page's menu and
+the category's own page make, one Data Cache entry; the layout attaches it as `NavLink.image`, a
+failure is a plain `Package` tile), its name and its first `MENU_TILE_CHILDREN` (2) sub-categories,
+then «Ще N →» to the root's page (N counts the unlisted children plus `more`). Every tile keeps room for three
+lines whatever it holds, and the rows are equal (`auto-rows-fr`): the tiles are one size. Deeper levels are no
+longer in every page's HTML: a crawler reaches them through `/catalog` and each group's hub. The
+desktop panel therefore loads nothing on demand — lazy branches stay in the mobile menu only. Many
+roots scroll inside the panel (`max-h`, `data-lenis-prevent`). The footer is three columns: logo
+and contacts; «Каталог» — the first `FOOTER_ROOTS` (10) roots in the admin's order, two columns filled top
+to bottom (`grid-flow-col`, rows = half the list), plus «Увесь каталог →»; the three blocks take
+their content's width and spread with `justify-between`; «Покупцям» — «Головна»
+and `STATIC_NAV_LINKS`. Tests: `CatalogMenu.test.tsx`, `Footer.test.tsx`,
+`navigation-large.test.tsx`; release E2E `catalog-depth.spec.ts` walks the panel to level 2 and
+the hubs down to level 5, and opens a large catalogue's branches in the phone's menu.
+
 The desktop typed filter sidebar sits in the same card as the legacy `FilterSidebar` (white
 `bg-card`, border, shadow, «Фільтри» heading); without it the filters lay on the dotted page
 background while the product cards beside them were white. The mobile drawer keeps its own surface.
@@ -571,7 +590,8 @@ code — every word comes from «Вітрина» (the backend answers default c
   address, one Data Cache entry) — and «Новинки», both anchors of the hub's strips (`/catalog#akcii`,
   `/catalog#novynky`, `HUB_SECTIONS` in `catalog/catalog-hub.ts`; a strip has no address, and a listing
   parameter on the hub is a 404; the sections carry `scroll-mt` so the sticky header does not cover them).
-  Then the first `MENU_ROOTS` (10) roots of the public tree (`getCategoryNavLinks`, the header's own links)
+  Then the first roots of the public tree — as many as fill `MENU_ROWS` (10) rows with «Акції» and
+  «Новинки» (`menuRoots`, owner 2026-12-07: the menu keeps one height as the tree grows) (`getCategoryNavLinks`, the header's own links)
   in tree order, each with its admin photo as the icon (`/categories/slug/<slug>`, the category page's own
   read, caught — no photo or a failed read is a plain tile; the sketch's colours were invented, a photo is
   data), then «Усі товари» and «Прайс-лист», a chevron on every row. It shares a row with the banner, so a
@@ -841,8 +861,8 @@ remaining whole-catalogue limit are in the Plan-0010 M0 evidence.
   without the endpoint (404) is read as before, from the facet. `categoryNavLinks` keeps the whole non-empty tree up to
   `NAV_FULL_LINKS` (150) category links — the current catalogue's header HTML is byte for byte the same; above it the
   server HTML carries the roots and their sub-categories (at most `NAV_BRANCH_LINKS` = 30 per branch, the rest
-  «Усі (N) →» to the branch page), and a deeper branch is a `lazy` link: the desktop panel (`CatalogMenu`, a chevron
-  after the link) and the mobile menu (`MobileNavItem`) load its sub-categories from `GET /api/catalog-nav/<id>`
+  «Усі (N) →» to the branch page), and a deeper branch is a `lazy` link: the mobile menu (`MobileNavItem`; the desktop panel did too
+  until its tiles of 2026-12-07) loads its sub-categories from `GET /api/catalog-nav/<id>`
   (`app/api/catalog-nav/[id]/route.ts`, one level from the same cached tree; `useLazyNav`, one request per branch
   per page). `buildCatalogTree` and `findTreeNode` are iterative (a 20 000-level chain fits the stack), and the
   catalogue tiles get their nodes without descendants (the client payload of `/catalog` was 2 MB at 10 000
@@ -974,7 +994,7 @@ byte for byte.
   and the category or product page answers 404 instead of 500 (`products/[slug]/page.test.tsx`).
 - **`/api/catalog-nav/<id>`** answers 503 `{links: []}` with `Cache-Control: no-store` when the tree cannot be read
   (was a bare framework 500).
-- **Lazy menu branches** (desktop panel and mobile menu): `aria-controls` → the sub-list, `aria-busy` while
+- **Lazy menu branches** (the mobile menu; the desktop panel until 2026-12-07): `aria-controls` → the sub-list, `aria-busy` while
   loading, the loading line `role="status"`, the failure `role="alert"` with «Спробувати ще»; reopening a failed
   branch retries too, and the old error is no longer shown during the retry (`navigation-large.test.tsx`).
 - **Exact landing redirect keeps attribution and respects the page range.** A narrowing equal to a published

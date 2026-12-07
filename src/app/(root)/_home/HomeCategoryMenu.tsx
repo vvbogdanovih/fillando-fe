@@ -8,10 +8,16 @@ import { HUB_SECTIONS } from '../catalog/catalog-hub'
 export type MenuCategory = Pick<NavLink, 'href' | 'label'> & { image: string | null }
 
 /**
- * At most `MENU_ROOTS` categories: the menu shares its row with the banner, and a longer list would
- * stretch both; the rest are one click away in «Усі товари» and the header's «Каталог».
+ * Rows above the separator — «Акції», «Новинки» and the categories together — whatever the tree
+ * holds (owner, 2026-12-07): the menu shares its row with the banner, so it keeps one height and
+ * the categories give way to «Акції» and «Новинки»; the rest are one click away in «Усі товари» and
+ * the header's «Каталог».
  */
-export const MENU_ROOTS = 10
+export const MENU_ROWS = 10
+
+/** How many categories the menu lists beside the hub's strips. */
+export const menuRoots = (onSale: boolean, newest: boolean) =>
+	MENU_ROWS - Number(onSale) - Number(newest)
 
 const row =
 	'hover:bg-muted flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors'
@@ -63,7 +69,7 @@ export function HomeCategoryMenu({
 				</Link>
 			)}
 			{(onSale || newest) && separator}
-			{categories.slice(0, MENU_ROOTS).map(link => (
+			{categories.slice(0, menuRoots(onSale, newest)).map(link => (
 				<Link key={link.href} href={link.href} className={row}>
 					<span className={`${mark} bg-muted`} aria-hidden>
 						{link.image && (
