@@ -61,6 +61,7 @@ describe('calendar arithmetic', () => {
 
 describe('presets', () => {
 	it.each([
+		['today', { from: '2026-10-16', to: '2026-10-16' }],
 		['7d', { from: '2026-10-10', to: '2026-10-16' }],
 		['14d', { from: '2026-10-03', to: '2026-10-16' }],
 		['30d', { from: '2026-09-17', to: '2026-10-16' }],
@@ -77,6 +78,8 @@ describe('presets', () => {
 			from: '2026-10-01',
 			to: '2026-10-01'
 		})
+		// On the first, «Цей місяць» is the same day as «Сьогодні»; the first preset is marked.
+		expect(matchPreset({ from: '2026-10-01', to: '2026-10-01' }, '2026-10-01')).toBe('today')
 		expect(periodForPreset('last_month', '2026-01-05')).toEqual({
 			from: '2025-12-01',
 			to: '2025-12-31'
