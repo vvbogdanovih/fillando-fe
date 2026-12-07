@@ -36,10 +36,13 @@ ENV NODE_ENV=production
 ENV HOSTNAME=0.0.0.0
 
 # Копіюємо тільки необхідні файли для standalone режиму
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
+# The server runs as the image's unprivileged `node` user, not root; it owns the app files because
+# Next writes its ISR cache under .next/cache at run time.
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
+USER node
 EXPOSE 3000
 
 # server.js створюється автоматично при output: 'standalone'
