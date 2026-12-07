@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { productsCount } from '@/common/utils'
 import { CACHE_TAGS } from '@/common/constants/cache-tags.constants'
-import { API_URLS, SITE_NAME, UI_URLS } from '@/common/constants'
+import { SITE_NAME, UI_URLS } from '@/common/constants'
 import { serverFetch } from '@/common/utils/server-fetch.utils'
+import { categoryImage } from '@/common/utils/category-image.server'
 import {
 	type CatalogStripResponse,
 	SHELF_FETCH,
@@ -39,20 +40,6 @@ const OFFLINE_BANNER: StorefrontContent['banner'] = {
 	text: '',
 	button_label: 'До каталогу',
 	button_href: UI_URLS.CATALOG.ROOT
-}
-
-/**
- * A menu category's photo, read as its own page reads it — the same URL and tags, one Data Cache
- * entry (like the hub's tiles). Decoration: a failure, or a link that is not a category's own
- * `/<slug>` address, leaves a plain tile.
- */
-async function categoryImage(href: string): Promise<string | null> {
-	if (!/^\/[^/?#]+$/.test(href)) return null
-	const category = await serverFetch<{ image?: string | null }>(
-		API_URLS.CATEGORIES.BY_SLUG(href.slice(1)),
-		{ next: { tags: [CACHE_TAGS.CATEGORIES] } }
-	).catch(() => null)
-	return category?.image ?? null
 }
 
 /**

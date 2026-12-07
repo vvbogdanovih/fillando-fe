@@ -88,15 +88,14 @@ describe('lazy branches in the menus', () => {
 			)
 		)
 	})
-	it('the desktop panel loads a branch when it is opened, and offers «Усі (N)»', async () => {
+	it('the desktop panel names the groups and counts the rest, loading nothing', () => {
+		// A tile lists the root's first sub-categories (owner, 2026-12-07); their branches open on
+		// their own pages, so the panel never asks `/api/catalog-nav`.
 		render(createElement(CatalogMenu, { categories: links }))
-		expect(screen.getByText('Усі (3) →')).toHaveAttribute('href', '/r0')
-		expect(screen.queryByText('Листок')).not.toBeInTheDocument()
+		expect(screen.getByRole('link', { name: 'Група' })).toHaveAttribute('href', '/r0g0')
+		expect(screen.getByRole('link', { name: 'Розділ: ще 3' })).toHaveAttribute('href', '/r0')
+		expect(screen.queryByRole('button', { name: /Показати підкатегорії/ })).toBeNull()
 		expect(fetch).not.toHaveBeenCalled()
-		fireEvent.click(screen.getByRole('button', { name: 'Показати підкатегорії: Група' }))
-		expect(await screen.findByText('Листок')).toHaveAttribute('href', '/leaf')
-		expect(fetch).toHaveBeenCalledWith(`/api/catalog-nav/${'a'.repeat(24)}`)
-		expect(screen.getByText('Усі (2) →')).toHaveAttribute('href', '/r0g0')
 	})
 	it('the mobile menu does the same', async () => {
 		// Its own branch id: loaded levels are cached per id for the page, across both menus.
@@ -140,21 +139,6 @@ describe('lazy branches in the menus', () => {
 			)
 		)
 	}
-	it('the desktop panel announces loading and a failure, and retries on request', async () => {
-		failOnce()
-		render(createElement(CatalogMenu, { categories: failing('c'.repeat(24)) }))
-		const toggle = screen.getByRole('button', { name: 'Показати підкатегорії: Група' })
-		fireEvent.click(toggle)
-		expect(screen.getByRole('status')).toHaveTextContent('Завантаження…')
-		const controlled = document.getElementById(toggle.getAttribute('aria-controls')!)
-		expect(controlled).toHaveAttribute('aria-busy', 'true')
-		expect(await screen.findByRole('alert')).toHaveTextContent('Не вдалося завантажити')
-		fireEvent.click(screen.getByRole('button', { name: 'Спробувати ще' }))
-		expect(await screen.findByText('Другий листок')).toHaveAttribute('href', '/leaf-2')
-		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-		expect(controlled).toHaveAttribute('aria-busy', 'false')
-		expect(fetch).toHaveBeenCalledTimes(2)
-	})
 	it('the mobile menu does the same, and reopening a failed branch also retries', async () => {
 		failOnce()
 		render(createElement(MobileMenu, { navLinks: failing('d'.repeat(24)) }))
