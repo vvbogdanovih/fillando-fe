@@ -439,6 +439,7 @@ export function CheckoutSuccessContent() {
 										orderNumber={raw}
 										currentMethod={lookup.payment_method}
 										deliveryMethod={lookup.delivery_method}
+										orderTotal={lookup.total_price}
 										onSubmit={async method => {
 											const next = await changePaymentMethodPublic(
 												raw,

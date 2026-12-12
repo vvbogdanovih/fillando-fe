@@ -25,6 +25,8 @@ interface ChangePaymentMethodDialogProps {
 	orderNumber: string
 	currentMethod: PaymentMethod
 	deliveryMethod: DeliveryMethod
+	/** The order's `total_price` — Накладний платіж needs a minimum total. */
+	orderTotal: number
 	/** Performs the change — the token-gated call on the success page, the signed-in one in the account. */
 	onSubmit: (method: CustomerSelectablePaymentMethod) => Promise<unknown>
 	/** Called after a successful change, so the caller refreshes what it shows. */
@@ -42,6 +44,7 @@ export function ChangePaymentMethodDialog({
 	orderNumber,
 	currentMethod,
 	deliveryMethod,
+	orderTotal,
 	onSubmit,
 	onChanged
 }: ChangePaymentMethodDialogProps) {
@@ -75,6 +78,7 @@ export function ChangePaymentMethodDialog({
 					value={selected}
 					onChange={setSelected}
 					deliveryMethod={deliveryMethod}
+					orderTotal={orderTotal}
 					currentMethod={currentMethod}
 				/>
 				<DialogFooter>

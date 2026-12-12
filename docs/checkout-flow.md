@@ -79,6 +79,25 @@ User submits the form
 
 ## 3. Offline methods (CASH, COD, IBAN)
 
+**Order of the methods (owner, 2026-12-12):** card (LiqPay, or its «Незабаром» stub), IBAN, COD
+(with its reminder right under it), cash, then the MonoPay stub. IBAN stays the default pick.
+`CUSTOMER_SELECTABLE_PAYMENT_METHODS` follows it for the change-method dialog: IBAN, COD, cash.
+
+**COD minimum (owner, 2026-12-12).** Накладний платіж is offered only when the order total after
+the coupon (`previewTotal`, the figure in the summary) is at least `COD_MIN_ORDER_TOTAL_UAH` (200 ₴).
+Below it the COD radio is disabled with «Доступно для замовлень від 200 ₴ — додайте товарів ще на
+N ₴», and an effect moves a COD pick back to `IBAN` (closing the COD dialog) once the total drops
+under the minimum — a line removed, a quantity lowered, a coupon applied; it waits for `cartReady`
+so a loading cart (total 0) does not reset the choice. The server refuses the same case with
+`400 COD_MIN_ORDER_TOTAL` (shown through `ORDER_ERROR_BY_CODE`).
+
+**COD terms dialog (`COD_MODAL`, reworked 2026-12-12).** Picking COD opens a dialog that buyers
+used to dismiss like a cookie banner. The prepayment amount is now the title. The consequence, kept gentle («на жаль, без неї
+відправити замовлення не зможемо»), sits in an amber box, above three numbered steps.
+«Так, внесу передоплату» confirms. A required «Я розумію…» checkbox was tried and
+dropped the same day as too much friction. «Обрати інший спосіб оплати», Esc or ✕ restore the
+previous method (`declineCod`). Once agreed, an amber reminder stays under the payment options.
+
 ```
 → await clearAfterOrder()
      logged-in: DELETE /cart (errors swallowed → local items = [])
@@ -173,7 +192,8 @@ and the refetch lets the card catch up.
 `/profile/orders/[id]`), which lists `COD` / `IBAN` / `CASH` through `PaymentMethodOptions` — the
 same compatibility rule as the checkout (`isPaymentMethodAllowed`, now in
 `common/constants/payment.constants.ts`): cash only for pickup, cash on delivery only for a
-carrier. The dialog does not know which endpoint applies the change; the success page passes
+carrier and only for an order of at least 200 ₴ (`orderTotal` = the order's `total_price`;
+`paymentMethodRestriction` says why a method is greyed out). The dialog does not know which endpoint applies the change; the success page passes
 `changePaymentMethodPublic(order, token, method)` and the account page `changePaymentMethodMine(id,
 method)`. The success page writes the response straight into the lookup's cache
 (`setQueryData(['order-payment-status', order, token])`), so the card flips to «Спосіб оплати
@@ -517,5 +537,6 @@ tag was slow.
   `API_URLS.COUPONS.VALIDATE` — `common/constants/api-routes.constants.ts`
 - `GOOGLE_ADS_PURCHASE_CONVERSION` — `common/constants/analytics.constants.ts`
 - `LIQPAY_POLL_INTERVAL_MS`, `LIQPAY_POLL_WINDOW_MS` — `checkout/success/CheckoutSuccessContent.tsx`
-- `COD_MIN_PREPAYMENT_UAH`, `COD_ALLOWED_DELIVERY`, `isPaymentMethodAllowed` —
+- `COD_MIN_PREPAYMENT_UAH`, `COD_ALLOWED_DELIVERY`, `COD_MIN_ORDER_TOTAL_UAH`, `isCodTotalAllowed`,
+  `isPaymentMethodAllowed` —
   `checkout/checkout.constants.ts`

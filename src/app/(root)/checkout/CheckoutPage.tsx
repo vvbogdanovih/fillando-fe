@@ -57,7 +57,11 @@ import {
 } from './checkout.api'
 import {
 	COD_ALLOWED_DELIVERY,
+	COD_MIN_ORDER_TOTAL_UAH,
+	COD_MIN_TOTAL_HINT,
+	COD_MIN_PREPAYMENT_UAH,
 	COD_MODAL,
+	isCodTotalAllowed,
 	DELIVERY_METHOD_LABELS,
 	isPaymentMethodAllowed,
 	WAREHOUSE_TYPE_LABELS,
@@ -127,7 +131,8 @@ const ORDER_ERROR_BY_CODE: Record<string, string> = {
 		'Одного з товарів кошика вже не існує. Оновіть кошик, щоб оформити замовлення.',
 	// The shortfall speaks under its own cart line (see `stockIssueOf`); this is the wording
 	// for the case where the line cannot be found — a cart the page no longer displays.
-	INSUFFICIENT_STOCK: 'Товару не вистачає на складі. Зменште кількість і спробуйте ще раз.'
+	INSUFFICIENT_STOCK: 'Товару не вистачає на складі. Зменште кількість і спробуйте ще раз.',
+	COD_MIN_ORDER_TOTAL: `Накладний платіж доступний для замовлень від ${COD_MIN_ORDER_TOTAL_UAH} ₴. Оберіть інший спосіб оплати.`
 }
 
 const STALE_CART_MESSAGE =
@@ -342,7 +347,7 @@ export function CheckoutPage() {
 	const { errors, isSubmitting, isValid } = formState
 	const deliveryMethod = watch('delivery_method')
 	const paymentMethod = watch('payment_method')
-	const isCodAvailable = COD_ALLOWED_DELIVERY.includes(deliveryMethod)
+	const isCodDeliveryOk = COD_ALLOWED_DELIVERY.includes(deliveryMethod)
 	const codField = register('payment_method')
 	const cityRef = watch('city_ref')
 	const warehouseType = watch('warehouse_type')
@@ -617,6 +622,36 @@ export function CheckoutPage() {
 		scrollFirstInvalidIntoView()
 	}
 
+	const subtotal = total
+	const appliedDiscountPercent =
+		couponValidation && couponValidation.valid ? couponValidation.coupon.discount_percent : 0
+	// The same rule the server applies at POST /orders (TD-0012, revised 2026-10-05): a coupon
+	// never stacks on a promotion — on each line the larger discount wins, both taken off the
+	// regular price. Previewed here so the figure the shopper sees is the one
+	// `applied_discount.discount_amount` will carry.
+	const previewDiscountAmount =
+		appliedDiscountPercent > 0 ? couponDiscountAmount(displayItems, appliedDiscountPercent) : 0
+	// For the line under the coupon field: which promo lines the coupon lifts, and which keep their sale.
+	const promoLines = displayItems.filter(l => l.onPromo)
+	const promoLinesLifted = promoLines.filter(
+		l => couponDiscountAmount([l], appliedDiscountPercent) > 0
+	).length
+	const promoLinesKept = promoLines.length - promoLinesLifted
+	const previewTotal = Math.max(0, Number((subtotal - previewDiscountAmount).toFixed(2)))
+	// The total the server checks is the one after the coupon (owner, 2026-12-12).
+	const isCodTotalOk = isCodTotalAllowed(previewTotal)
+	const isCodAvailable = isCodDeliveryOk && isCodTotalOk
+
+	// A COD pick stops being valid when the total drops under the minimum — a line removed, a
+	// quantity lowered, a coupon applied. Fall back to IBAN, as a delivery change does; while the
+	// cart is still loading the total is not known yet, so leave the choice alone.
+	useEffect(() => {
+		if (!cartReady || isLoadingCart || displayItems.length === 0) return
+		if (isCodTotalOk || getValues('payment_method') !== 'COD') return
+		setCodModalOpen(false)
+		setValue('payment_method', 'IBAN', { shouldValidate: true })
+	}, [cartReady, isLoadingCart, displayItems.length, isCodTotalOk, getValues, setValue])
+
 	useEffect(() => {
 		const onDocClick = (e: MouseEvent) => {
 			const t = e.target as Node
@@ -643,22 +678,6 @@ export function CheckoutPage() {
 	const normalizedCoupon = couponCode?.trim().toUpperCase() ?? ''
 	const hasCouponInput = normalizedCoupon.length > 0
 	const couponLooksValid = couponCodeRegex.test(normalizedCoupon)
-	const subtotal = total
-	const appliedDiscountPercent =
-		couponValidation && couponValidation.valid ? couponValidation.coupon.discount_percent : 0
-	// The same rule the server applies at POST /orders (TD-0012, revised 2026-10-05): a coupon
-	// never stacks on a promotion — on each line the larger discount wins, both taken off the
-	// regular price. Previewed here so the figure the shopper sees is the one
-	// `applied_discount.discount_amount` will carry.
-	const previewDiscountAmount =
-		appliedDiscountPercent > 0 ? couponDiscountAmount(displayItems, appliedDiscountPercent) : 0
-	// For the line under the coupon field: which promo lines the coupon lifts, and which keep their sale.
-	const promoLines = displayItems.filter(l => l.onPromo)
-	const promoLinesLifted = promoLines.filter(
-		l => couponDiscountAmount([l], appliedDiscountPercent) > 0
-	).length
-	const promoLinesKept = promoLines.length - promoLinesLifted
-	const previewTotal = Math.max(0, Number((subtotal - previewDiscountAmount).toFixed(2)))
 	const hasAppliedDiscount = previewDiscountAmount > 0
 	const couponValidationMessage =
 		couponValidation && !couponValidation.valid
@@ -1043,6 +1062,45 @@ export function CheckoutPage() {
 						<CardTitle className='text-lg'>Спосіб оплати</CardTitle>
 					</CardHeader>
 					<CardContent className='space-y-4'>
+						{/* Order (owner, 2026-12-12): card, IBAN, cash on delivery, cash; MonoPay, not yet
+						    available, stays last. */}
+						{isLiqpayAvailable ? (
+							<label
+								className={cn(
+									'border-border hover:border-primary/40 flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
+									paymentMethod === 'LIQPAY' &&
+										'border-primary bg-primary/5 ring-primary/20 ring-2'
+								)}
+							>
+								<input
+									type='radio'
+									className='mt-1'
+									value='LIQPAY'
+									{...register('payment_method')}
+								/>
+								<CreditCard className='text-primary mt-0.5 h-5 w-5 shrink-0' />
+								<div className='min-w-0 flex-1'>
+									<div className='font-medium'>Оплата карткою (LiqPay)</div>
+									<p className='text-muted-foreground mt-1 text-sm'>
+										Оплата карткою онлайн через LiqPay (ПриватБанк). Після
+										оформлення ви перейдете на захищену сторінку оплати.
+									</p>
+								</div>
+							</label>
+						) : (
+							<button
+								type='button'
+								disabled
+								className='border-border text-muted-foreground flex w-full cursor-not-allowed items-center justify-between rounded-xl border border-dashed p-4 opacity-60'
+							>
+								<span className='flex items-center gap-2 font-medium'>
+									<CreditCard className='h-4 w-4' />
+									LiqPay
+								</span>
+								<Badge variant='secondary'>Незабаром</Badge>
+							</button>
+						)}
+
 						<label
 							className={cn(
 								'border-border hover:border-primary/40 flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
@@ -1065,6 +1123,80 @@ export function CheckoutPage() {
 								</p>
 							</div>
 						</label>
+
+						<label
+							className={cn(
+								'flex items-start gap-3 rounded-xl border p-4 transition-colors',
+								isCodAvailable
+									? cn(
+											'border-border hover:border-primary/40 cursor-pointer',
+											paymentMethod === 'COD' &&
+												'border-primary bg-primary/5 ring-primary/20 ring-2'
+										)
+									: 'border-border/50 text-muted-foreground cursor-not-allowed opacity-50'
+							)}
+						>
+							<input
+								type='radio'
+								className='mt-1'
+								value='COD'
+								disabled={!isCodAvailable}
+								{...codField}
+								onChange={event => {
+									// Remember what to fall back to before RHF stores COD,
+									// so declining the dialog restores the previous choice.
+									const previous = getValues('payment_method')
+									codFallbackMethod.current =
+										previous === 'COD' ? 'IBAN' : previous
+									void codField.onChange(event)
+									setCodModalOpen(true)
+								}}
+							/>
+							<Truck className='mt-0.5 h-5 w-5 shrink-0' />
+							<div className='min-w-0 flex-1'>
+								<div className='font-medium'>Накладний платіж</div>
+								<p className='mt-1 text-sm'>
+									{isCodAvailable ? (
+										<span className='text-muted-foreground'>
+											Оплата при отриманні у відділенні Нової Пошти.{' '}
+											<span className='text-foreground font-medium'>
+												Спершу передоплата від {COD_MIN_PREPAYMENT_UAH} ₴
+											</span>{' '}
+											— менеджер зв'яжеться з вами й надішле реквізити.
+										</span>
+									) : !isCodDeliveryOk ? (
+										<span className='text-muted-foreground'>
+											Доступно тільки при доставці{' '}
+											<span className='font-medium'>Новою Поштою</span>
+										</span>
+									) : (
+										<span className='text-muted-foreground'>
+											{COD_MIN_TOTAL_HINT} — додайте товарів ще на{' '}
+											<span className='font-medium'>
+												{(
+													COD_MIN_ORDER_TOTAL_UAH - previewTotal
+												).toLocaleString('uk-UA', {
+													maximumFractionDigits: 2
+												})}{' '}
+												₴
+											</span>
+										</span>
+									)}
+								</p>
+							</div>
+						</label>
+						{paymentMethod === 'COD' && !codModalOpen && (
+							<div
+								role='note'
+								className='flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950'
+							>
+								<Banknote
+									aria-hidden
+									className='mt-0.5 h-4 w-4 shrink-0 text-amber-700'
+								/>
+								<p>{COD_MODAL.reminder}</p>
+							</div>
+						)}
 
 						<label
 							className={cn(
@@ -1104,91 +1236,6 @@ export function CheckoutPage() {
 								</p>
 							</div>
 						</label>
-
-						<label
-							className={cn(
-								'flex items-start gap-3 rounded-xl border p-4 transition-colors',
-								isCodAvailable
-									? cn(
-											'border-border hover:border-primary/40 cursor-pointer',
-											paymentMethod === 'COD' &&
-												'border-primary bg-primary/5 ring-primary/20 ring-2'
-										)
-									: 'border-border/50 text-muted-foreground cursor-not-allowed opacity-50'
-							)}
-						>
-							<input
-								type='radio'
-								className='mt-1'
-								value='COD'
-								disabled={!isCodAvailable}
-								{...codField}
-								onChange={event => {
-									// Remember what to fall back to before RHF stores COD,
-									// so declining the dialog restores the previous choice.
-									const previous = getValues('payment_method')
-									codFallbackMethod.current =
-										previous === 'COD' ? 'IBAN' : previous
-									void codField.onChange(event)
-									setCodModalOpen(true)
-								}}
-							/>
-							<Truck className='mt-0.5 h-5 w-5 shrink-0' />
-							<div className='min-w-0 flex-1'>
-								<div className='font-medium'>Накладний платіж</div>
-								<p className='mt-1 text-sm'>
-									{isCodAvailable ? (
-										<span className='text-muted-foreground'>
-											Оплата при отриманні у відділенні Нової Пошти. Потрібна
-											часткова передоплата — менеджер зв'яжеться з вами й
-											уточнить суму.
-										</span>
-									) : (
-										<span className='text-muted-foreground'>
-											Доступно тільки при доставці{' '}
-											<span className='font-medium'>Новою Поштою</span>
-										</span>
-									)}
-								</p>
-							</div>
-						</label>
-
-						{isLiqpayAvailable ? (
-							<label
-								className={cn(
-									'border-border hover:border-primary/40 flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
-									paymentMethod === 'LIQPAY' &&
-										'border-primary bg-primary/5 ring-primary/20 ring-2'
-								)}
-							>
-								<input
-									type='radio'
-									className='mt-1'
-									value='LIQPAY'
-									{...register('payment_method')}
-								/>
-								<CreditCard className='text-primary mt-0.5 h-5 w-5 shrink-0' />
-								<div className='min-w-0 flex-1'>
-									<div className='font-medium'>Оплата карткою (LiqPay)</div>
-									<p className='text-muted-foreground mt-1 text-sm'>
-										Оплата карткою онлайн через LiqPay (ПриватБанк). Після
-										оформлення ви перейдете на захищену сторінку оплати.
-									</p>
-								</div>
-							</label>
-						) : (
-							<button
-								type='button'
-								disabled
-								className='border-border text-muted-foreground flex w-full cursor-not-allowed items-center justify-between rounded-xl border border-dashed p-4 opacity-60'
-							>
-								<span className='flex items-center gap-2 font-medium'>
-									<CreditCard className='h-4 w-4' />
-									LiqPay
-								</span>
-								<Badge variant='secondary'>Незабаром</Badge>
-							</button>
-						)}
 						<button
 							type='button'
 							disabled
@@ -1512,25 +1559,47 @@ export function CheckoutPage() {
 				onOpenChange={open => (open ? setCodModalOpen(true) : declineCod())}
 			>
 				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{COD_MODAL.title}</DialogTitle>
+					{/* Clear of the ✕ in the corner; symmetric on mobile, where the header is centred. */}
+					<DialogHeader className='px-8 sm:pr-8 sm:pl-0'>
+						<DialogTitle className='text-xl'>{COD_MODAL.title}</DialogTitle>
 						<DialogDescription>{COD_MODAL.description}</DialogDescription>
 					</DialogHeader>
-					<ul className='text-muted-foreground space-y-2 text-sm'>
-						{COD_MODAL.details.map(detail => (
-							<li key={detail} className='flex gap-2'>
-								<span aria-hidden className='text-primary'>
-									•
+					<div
+						role='note'
+						className='flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950'
+					>
+						<Banknote aria-hidden className='mt-0.5 h-5 w-5 shrink-0 text-amber-700' />
+						<p className='text-sm font-medium'>{COD_MODAL.warning}</p>
+					</div>
+					<ol className='space-y-2 text-sm'>
+						{COD_MODAL.steps.map((step, index) => (
+							<li key={step} className='flex gap-3'>
+								<span
+									aria-hidden
+									className='bg-primary/10 text-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold'
+								>
+									{index + 1}
 								</span>
-								<span>{detail}</span>
+								<span className='pt-0.5'>{step}</span>
 							</li>
 						))}
-					</ul>
+					</ol>
+					<p className='text-muted-foreground text-xs'>{COD_MODAL.why}</p>
 					<DialogFooter>
-						<Button type='button' variant='outline' onClick={declineCod}>
+						{/* Two equal halves across the dialog, not a cluster on the right. */}
+						<Button
+							type='button'
+							variant='outline'
+							className='sm:flex-1'
+							onClick={declineCod}
+						>
 							{COD_MODAL.cancel}
 						</Button>
-						<Button type='button' onClick={() => setCodModalOpen(false)}>
+						<Button
+							type='button'
+							className='sm:flex-1'
+							onClick={() => setCodModalOpen(false)}
+						>
 							{COD_MODAL.confirm}
 						</Button>
 					</DialogFooter>

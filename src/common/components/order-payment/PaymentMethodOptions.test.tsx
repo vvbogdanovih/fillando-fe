@@ -12,6 +12,7 @@ describe('PaymentMethodOptions', () => {
 				value={null}
 				onChange={onChange}
 				deliveryMethod='NOVA_POST'
+				orderTotal={1000}
 				currentMethod='LIQPAY'
 			/>
 		)
@@ -27,6 +28,7 @@ describe('PaymentMethodOptions', () => {
 				value={null}
 				onChange={vi.fn()}
 				deliveryMethod='COURIER'
+				orderTotal={1000}
 				currentMethod='LIQPAY'
 			/>
 		)
@@ -42,6 +44,7 @@ describe('PaymentMethodOptions', () => {
 				value={null}
 				onChange={vi.fn()}
 				deliveryMethod='PICKUP'
+				orderTotal={1000}
 				currentMethod='LIQPAY'
 			/>
 		)
@@ -56,11 +59,42 @@ describe('PaymentMethodOptions', () => {
 				value={null}
 				onChange={vi.fn()}
 				deliveryMethod='NOVA_POST'
+				orderTotal={1000}
 				currentMethod='COD'
 			/>
 		)
 
 		expect(screen.getByLabelText(/Накладний платіж/)).toBeDisabled()
 		expect(screen.getByText('Поточний спосіб оплати')).toBeInTheDocument()
+	})
+
+	it('greys out cash on delivery below 200 ₴ and says why, keeping IBAN open', () => {
+		render(
+			<PaymentMethodOptions
+				value={null}
+				onChange={vi.fn()}
+				deliveryMethod='NOVA_POST'
+				orderTotal={199.99}
+				currentMethod='LIQPAY'
+			/>
+		)
+
+		expect(screen.getByLabelText(/Накладний платіж/)).toBeDisabled()
+		expect(screen.getByText('Доступно для замовлень від 200 ₴')).toBeInTheDocument()
+		expect(screen.getByLabelText(/Переказ|IBAN|рахунок/i)).toBeEnabled()
+	})
+
+	it('offers cash on delivery at exactly 200 ₴', () => {
+		render(
+			<PaymentMethodOptions
+				value={null}
+				onChange={vi.fn()}
+				deliveryMethod='NOVA_POST'
+				orderTotal={200}
+				currentMethod='LIQPAY'
+			/>
+		)
+
+		expect(screen.getByLabelText(/Накладний платіж/)).toBeEnabled()
 	})
 })

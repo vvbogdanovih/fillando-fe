@@ -141,6 +141,10 @@ const renderCheckout = () => {
 }
 
 const codRadio = () => screen.getByRole('radio', { name: /Накладний платіж/ })
+/** Agree to the COD terms. */
+const agreeToCod = async () => {
+	fireEvent.click(await screen.findByRole('button', { name: 'Так, внесу передоплату' }))
+}
 const deliveryRadio = (name: RegExp) => screen.getByRole('radio', { name })
 const submitButton = () => screen.getByRole('button', { name: /Замовити|Відправка/ })
 const clearAfterOrderMock = () => vi.mocked(useCartStore.getState().clearAfterOrder)
@@ -203,17 +207,43 @@ describe('CheckoutPage — аналітика (F12)', () => {
 })
 
 describe('CheckoutPage — накладний платіж', () => {
+	it('lists the payment methods card first, then IBAN, cash on delivery and cash (owner, 2026-12-12)', async () => {
+		vi.mocked(fetchActivePaymentProvider).mockResolvedValue({ provider: 'LIQPAY' })
+		renderCheckout()
+
+		await screen.findByRole('radio', { name: /Оплата карткою \(LiqPay\)/ })
+		const payment = ['LIQPAY', 'IBAN', 'COD', 'CASH']
+		const order = screen
+			.getAllByRole('radio')
+			.map(radio => (radio as HTMLInputElement).value)
+			.filter(value => payment.includes(value))
+		expect(order).toEqual(payment)
+	})
+
 	it('asks for confirmation before selecting COD and keeps it after agreeing', async () => {
 		renderCheckout()
 
 		fireEvent.click(codRadio())
 
-		expect(await screen.findByRole('dialog')).toHaveTextContent('щонайменше 200 ₴')
+		const dialog = await screen.findByRole('dialog')
+		expect(dialog).toHaveTextContent('щонайменше 200 ₴')
+		expect(dialog).toHaveTextContent('без неї відправити замовлення не зможемо')
 
-		fireEvent.click(screen.getByRole('button', { name: 'Погоджуюсь' }))
+		await agreeToCod()
 
 		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 		expect(codRadio()).toBeChecked()
+	})
+
+	it('keeps a prepayment reminder next to the payment choice once COD is agreed', async () => {
+		renderCheckout()
+
+		fireEvent.click(codRadio())
+		await agreeToCod()
+
+		expect(
+			await screen.findByText(/посилку відправимо після передоплати від 200 ₴/)
+		).toBeInTheDocument()
 	})
 
 	it('restores the previous payment method when the conditions are declined', async () => {
@@ -223,7 +253,7 @@ describe('CheckoutPage — накладний платіж', () => {
 		expect(ibanRadio).toBeChecked()
 
 		fireEvent.click(codRadio())
-		fireEvent.click(await screen.findByRole('button', { name: 'Скасувати' }))
+		fireEvent.click(await screen.findByRole('button', { name: 'Обрати інший спосіб оплати' }))
 
 		await waitFor(() => expect(codRadio()).not.toBeChecked())
 		expect(ibanRadio).toBeChecked()
@@ -233,7 +263,7 @@ describe('CheckoutPage — накладний платіж', () => {
 		renderCheckout()
 
 		fireEvent.click(codRadio())
-		fireEvent.click(await screen.findByRole('button', { name: 'Погоджуюсь' }))
+		await agreeToCod()
 		await waitFor(() => expect(codRadio()).toBeChecked())
 
 		fireEvent.click(deliveryRadio(/Кур'єр Нова Пошта/))
@@ -246,7 +276,7 @@ describe('CheckoutPage — накладний платіж', () => {
 		renderCheckout()
 
 		fireEvent.click(codRadio())
-		fireEvent.click(await screen.findByRole('button', { name: 'Погоджуюсь' }))
+		await agreeToCod()
 		await waitFor(() => expect(codRadio()).toBeChecked())
 
 		fireEvent.click(deliveryRadio(/Самовивіз/))

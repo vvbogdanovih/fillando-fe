@@ -272,6 +272,7 @@ export function OrderDetails({ orderId }: { orderId: string }) {
 									orderNumber={order.order_number}
 									currentMethod={order.payment_method}
 									deliveryMethod={order.delivery_method}
+									orderTotal={order.total_price}
 									onSubmit={method => changePaymentMethodMine(order.id, method)}
 									onChanged={() => {
 										void queryClient.invalidateQueries({

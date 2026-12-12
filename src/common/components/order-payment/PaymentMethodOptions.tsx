@@ -2,7 +2,6 @@
 
 import {
 	CUSTOMER_SELECTABLE_PAYMENT_METHODS,
-	isPaymentMethodAllowed,
 	paymentMethodRestriction,
 	type CustomerSelectablePaymentMethod
 } from '@/common/constants/payment.constants'
@@ -22,6 +21,8 @@ interface PaymentMethodOptionsProps {
 	onChange: (method: CustomerSelectablePaymentMethod) => void
 	/** Decides which methods fit: COD needs a carrier, CASH needs pickup. */
 	deliveryMethod: DeliveryMethod
+	/** What the buyer pays (`total_price`): COD needs at least `COD_MIN_ORDER_TOTAL_UAH`. */
+	orderTotal: number
 	/** The method the order has now; offered as "поточний", not selectable. */
 	currentMethod: PaymentMethod
 	idPrefix?: string
@@ -36,6 +37,7 @@ export function PaymentMethodOptions({
 	value,
 	onChange,
 	deliveryMethod,
+	orderTotal,
 	currentMethod,
 	idPrefix = 'pm-'
 }: PaymentMethodOptionsProps) {
@@ -43,14 +45,10 @@ export function PaymentMethodOptions({
 		<div role='radiogroup' aria-label='Спосіб оплати' className='space-y-2'>
 			{CUSTOMER_SELECTABLE_PAYMENT_METHODS.map(method => {
 				const isCurrent = method === currentMethod
-				const allowed = isPaymentMethodAllowed(method, deliveryMethod)
-				const disabled = isCurrent || !allowed
+				const restriction = paymentMethodRestriction(method, deliveryMethod, orderTotal)
+				const disabled = isCurrent || restriction !== null
 				const id = `${idPrefix}${method}`
-				const hint = isCurrent
-					? 'Поточний спосіб оплати'
-					: !allowed
-						? paymentMethodRestriction(method)
-						: null
+				const hint = isCurrent ? 'Поточний спосіб оплати' : restriction
 				return (
 					<label
 						key={method}
