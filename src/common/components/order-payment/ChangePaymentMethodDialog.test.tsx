@@ -22,6 +22,7 @@ const renderDialog = (onSubmit: (method: string) => Promise<unknown>, onChanged 
 				orderNumber='FO-0000123'
 				currentMethod='LIQPAY'
 				deliveryMethod='NOVA_POST'
+				orderTotal={1000}
 				onSubmit={onSubmit}
 				onChanged={onChanged}
 			/>

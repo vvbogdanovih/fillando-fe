@@ -1,6 +1,9 @@
 import { httpService } from '@/common/services/http.service'
 import { API_URLS } from '@/common/constants'
-import type { CustomerSelectablePaymentMethod } from '@/common/constants/payment.constants'
+import {
+	COD_MIN_ORDER_TOTAL_UAH,
+	type CustomerSelectablePaymentMethod
+} from '@/common/constants/payment.constants'
 import {
 	orderPaymentStatusSchema,
 	type OrderPaymentStatus
@@ -12,7 +15,8 @@ type ChangeBody = { payment_method: CustomerSelectablePaymentMethod }
 /**
  * Public: switch an unpaid order to an offline method, authorised by the same per-order token
  * the lookup uses. Wrong token → 404, locked order → 409 `PAYMENT_METHOD_LOCKED`, incompatible
- * delivery → 400 with a Ukrainian message (TD-0009 §5.3).
+ * delivery → 400 with a Ukrainian message (TD-0009 §5.3), COD on an order below the minimum
+ * total → 400 `COD_MIN_ORDER_TOTAL`.
  */
 export function changePaymentMethodPublic(
 	orderNumber: string,
@@ -80,6 +84,9 @@ export function describePaymentError(err: unknown): string {
 		return `Ви вже відкривали сторінку оплати. Якщо платіж не завершено, спробуйте знову${
 			minutes ? ` через ${minutes} хв` : ' трохи пізніше'
 		} або оберіть інший спосіб оплати.`
+	}
+	if (details.code === 'COD_MIN_ORDER_TOTAL') {
+		return `Накладний платіж доступний для замовлень від ${COD_MIN_ORDER_TOTAL_UAH} ₴ — оберіть інший спосіб оплати.`
 	}
 	if (details.code === 'PAYMENT_METHOD_LOCKED') {
 		return 'Спосіб оплати цього замовлення вже не можна змінити. Оновіть сторінку, щоб побачити поточний стан.'
