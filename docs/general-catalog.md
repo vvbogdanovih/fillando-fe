@@ -1007,6 +1007,28 @@ byte for byte.
 - **Admin messages**: `LANDING_SLUG_TAKEN` and `PRODUCT_IN_USE` now name the old address of another page and a
   curated storefront collection (the backend refuses both since this audit).
 
+## Group listing (owner, 2026-12-13, local) — groups are no longer hubs
+
+Owner, 13.12: to sell more, the products have to be on the first screen; the hub put a click between a
+shopper and a group's products, and many branches hold only a handful («Автокомпресори» — one). A group
+now renders `TypedCatalogPage` over its whole branch (`typed-route.tsx`, `resolveGroup`):
+
+- above the grid, `SubcategoryTiles` — its children as one compact band (photo 80–96 px, name, count; a
+  sideways row on a phone with `scroll-px-4`, wrapping from `md`), then its product categories' landings as
+  «Популярні добірки»; no strips — the grid lists the same products (`loadHub(…, { strips: false })`);
+- the grid is a listing with the listing's SEO matrix (`typedListingDecision`): the bare address and
+  `?page=N` self-canonical, `category=`, price, `in_stock`, `on_sale`, `sort`, `limit` — `noindex, follow`;
+  a page past the end or an unknown parameter — 404. A group has no characteristics (`scopeDefinitions` is
+  `[]`), so `f.<key>` on a group stays a 404;
+- the sidebar starts with «Категорія»: `facets.categories` (the backend counts the branch's product
+  categories by id, at most `CATEGORY_FACET_LIMIT`), re-ordered to the tree's order (`scope.categoryOrder`,
+  the depth-first order of `productCategoryIds`, which is also the set a `category=` may name);
+- «Акції» (`on_sale=1`) is a filter of every listing, after availability: «Товари зі знижкою» with the
+  backend's `facets.on_sale` (self-excluding), hidden while it is 0 and not ticked; its chip reads «Акції».
+
+`/catalog` stays the hub below. Tests: `typed-route.test.tsx` (a group lists its branch, no strip read),
+`TypedFilters.test.tsx` (section order, «Акції», category tick), `typed-filters.test.ts` (`on_sale=1`).
+
 ## Catalogue hub (Plan-0010 P20, 2026-11-03, local)
 
 Owner, 03.11: on `/catalog` a shopper met a product grid with a sidebar holding only «Ціна» and «Наявність»,

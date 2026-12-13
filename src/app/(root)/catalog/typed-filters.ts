@@ -14,6 +14,7 @@ import type { PublicDefinition, TypedScalar } from './typed-catalog.types'
  *   color=<family>          dictionary colour family, only where the category has a colour axis
  *   price.min / price.max   effective (promo-aware) price, inclusive
  *   in_stock=1              only SKUs with stock
+ *   on_sale=1               only SKUs on a live promotion («Акції», TD-0012)
  *   sort, limit, page       view parameters
  *
  * A parameter the page cannot interpret is not silently dropped: the parse fails, and the route
@@ -32,6 +33,8 @@ export interface TypedFilterState {
 	color_families: string[]
 	price?: { min?: number; max?: number }
 	in_stock?: boolean
+	/** Only SKUs on a live promotion; `true` or absent — the API refuses `false`. */
+	on_sale?: true
 }
 
 export const SORTS = ['newest', 'price_asc', 'price_desc'] as const
@@ -194,6 +197,9 @@ export function parseListingParams(
 		} else if (key === 'in_stock') {
 			if (!once(key) || value !== '1') return null
 			state.filters.in_stock = true
+		} else if (key === 'on_sale') {
+			if (!once(key) || value !== '1') return null
+			state.filters.on_sale = true
 		} else if (key === 'category' || key === 'brand') {
 			const list = key === 'category' ? state.filters.category_ids : state.filters.brand_ids
 			if (!OBJECT_ID.test(value) || list.includes(value) || list.length >= 100) return null
@@ -252,7 +258,8 @@ export const hasFilters = (filters: TypedFilterState) =>
 	filters.brand_ids.length > 0 ||
 	filters.color_families.length > 0 ||
 	filters.price !== undefined ||
-	filters.in_stock !== undefined
+	filters.in_stock !== undefined ||
+	filters.on_sale !== undefined
 
 /** The canonical query string for a state: stable order, defaults omitted, page 1 bare. */
 export function listingQuery(
@@ -278,6 +285,7 @@ export function listingQuery(
 	if (state.filters.price?.max !== undefined)
 		query.set('price.max', String(state.filters.price.max))
 	if (state.filters.in_stock) query.set('in_stock', '1')
+	if (state.filters.on_sale) query.set('on_sale', '1')
 	if (state.sort !== 'newest') query.set('sort', state.sort)
 	if (state.limit !== DEFAULT_LIMIT) query.set('limit', String(state.limit))
 	if (state.page > 1) query.set('page', String(state.page))
@@ -292,7 +300,8 @@ export function apiFilters(filters: TypedFilterState): string {
 		...(filters.brand_ids.length ? { brand_ids: filters.brand_ids } : {}),
 		...(filters.color_families.length ? { color_families: filters.color_families } : {}),
 		...(filters.price ? { price: filters.price } : {}),
-		...(filters.in_stock !== undefined ? { in_stock: filters.in_stock } : {})
+		...(filters.in_stock !== undefined ? { in_stock: filters.in_stock } : {}),
+		...(filters.on_sale ? { on_sale: true } : {})
 	})
 }
 
@@ -364,7 +373,8 @@ export function withPinned(filters: TypedFilterState, pinned: TypedFilterState |
 			? pinned.color_families
 			: filters.color_families,
 		price: pinned.price ?? filters.price,
-		in_stock: pinned.in_stock ?? filters.in_stock
+		in_stock: pinned.in_stock ?? filters.in_stock,
+		on_sale: pinned.on_sale ?? filters.on_sale
 	}
 }
 
@@ -447,7 +457,8 @@ export function sameFilters(a: TypedFilterState, b: TypedFilterState): boolean {
 			brand_ids: [...filters.brand_ids].sort(),
 			color_families: [...filters.color_families].sort(),
 			price: filters.price ?? null,
-			in_stock: filters.in_stock ?? null
+			in_stock: filters.in_stock ?? null,
+			on_sale: filters.on_sale ?? null
 		})
 	return canonical(a) === canonical(b)
 }

@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import type { Crumb } from '@/common/components/Breadcrumbs'
 import { UI_URLS } from '@/common/constants/ui-routes.constants'
 import { loadCatalogTree, loadCategoryAncestors } from '@/common/utils/catalog-tree.server'
-import { findTreeNode } from '@/common/utils/catalog-tree.utils'
+import { findTreeNode, type CatalogTreeNode } from '@/common/utils/catalog-tree.utils'
 import type { MovedTargetDecision } from '@/common/utils/moved-route.server'
 import { CATALOG_INTRO_HTML } from './catalog-intro'
 import { hubDecision } from './catalog-hub'
@@ -48,8 +48,42 @@ const pinnedOf = (landing: Pick<TypedLanding, 'filters_v2'>): TypedFilterState =
 	attributes: (landing.filters_v2.attributes ?? []) as TypedFilterState['attributes']
 })
 
-/** The whole catalogue and every group are the hub (Plan-0010 P20); a product category lists. */
-const isHub = (category: PublicCategory | null): boolean => !category || category.kind === 'group'
+/**
+ * The whole catalogue is the hub (Plan-0010 P20); a group lists every product of its branch under
+ * its sub-categories (owner, 2026-12-13: a click on a tile was one more step to the products, and
+ * many branches hold a handful); a product category lists its own.
+ */
+const isGroup = (category: PublicCategory | null): boolean => category?.kind === 'group'
+
+/**
+ * The product categories of a branch, at any depth and in the tree's order — what a group's
+ * `category=` may name, and the order of its «Категорія» filter (the order of the tiles).
+ */
+function productCategoryIds(nodes: CatalogTreeNode[]): string[] {
+	const ids: string[] = []
+	const stack = [...nodes].reverse()
+	while (stack.length) {
+		const node = stack.pop()!
+		if (node.kind === 'product') ids.push(node.id)
+		for (let index = node.children.length - 1; index >= 0; index--)
+			stack.push(node.children[index])
+	}
+	return ids
+}
+
+/**
+ * A group's listing: every product below it, the SEO matrix of a listing (TD-0013 §2 — the bare
+ * address and `?page=N` self-canonical, a narrowing or a view `noindex, follow`), and the
+ * sub-categories for the band above the grid. A published group the tree pruned holds no active
+ * SKU: an empty listing, `noindex`.
+ */
+async function resolveGroup(category: PublicCategory, searchParams: RawSearchParams) {
+	const tree = await loadCatalogTree()
+	const nodes = findTreeNode(tree, category._id)?.children ?? []
+	const categoryOrder = productCategoryIds(nodes)
+	const listing = await loadTypedListing(category, searchParams, categoryOrder)
+	return { listing, nodes, categoryOrder }
+}
 
 /** A hub's scope from the public tree: the nodes below it, their SKUs and the SEO decision. */
 async function resolveHub(category: PublicCategory | null, searchParams: RawSearchParams) {
@@ -123,8 +157,8 @@ export async function typedRouteDecision(
 	category: PublicCategory,
 	searchParams: RawSearchParams
 ): Promise<MovedTargetDecision> {
-	const decision = isHub(category)
-		? (await resolveHub(category, searchParams)).decision
+	const decision = isGroup(category)
+		? (await resolveGroup(category, searchParams)).listing.decision
 		: (await resolve(category, searchParams, null)).listing.decision
 	if (decision.kind === 'not_found') return { kind: 'not_found' }
 	if (decision.kind === 'redirect') return { kind: 'redirect', to: decision.to }
@@ -143,12 +177,11 @@ export async function typedRouteMetadata(
 	landing: TypedLanding | null = null
 ): Promise<Metadata> {
 	// A landing belongs to a product category (the writer refuses a group): never to a hub.
-	if (landing && isHub(category)) notFound()
-	const listing =
-		!category || isHub(category)
-			? await resolveHub(category, searchParams).then(hub =>
-					hubListing(hub.path, hub.decision)
-				)
+	if (landing && (!category || isGroup(category))) notFound()
+	const listing = !category
+		? await resolveHub(null, searchParams).then(hub => hubListing(hub.path, hub.decision))
+		: isGroup(category)
+			? (await resolveGroup(category, searchParams)).listing
 			: (await resolve(category, searchParams, landing)).listing
 	if (listing.decision.kind === 'not_found') notFound()
 	if (listing.decision.kind === 'redirect') permanentRedirect(listing.decision.to)
@@ -189,24 +222,57 @@ export async function TypedRoute({
 	searchParams: RawSearchParams
 	landing?: TypedLanding | null
 }) {
-	if (!category || isHub(category)) {
+	if (!category) {
 		if (landing) notFound()
-		const hub = await resolveHub(category, searchParams)
+		const hub = await resolveHub(null, searchParams)
 		if (hub.decision.kind === 'redirect') permanentRedirect(hub.decision.to)
 		if (hub.decision.kind === 'not_found') notFound()
-		const crumbs = await trailOf(category, null)
+		const crumbs = await trailOf(null, null)
 		if (!crumbs) notFound()
 		return (
 			<CatalogHub
-				h1={category?.seo.h1?.trim() || category?.name || 'Каталог товарів'}
+				h1='Каталог товарів'
 				crumbs={crumbs}
 				total={hub.total}
 				// The whole catalogue's intro is storefront copy in code (owner, 2026-11-03).
-				introHtml={category ? (category.seo.intro_html ?? null) : CATALOG_INTRO_HTML}
-				bottomHtml={category?.seo.bottom_html ?? null}
-				data={await loadHub(category, hub.nodes)}
-				root={!category}
+				introHtml={CATALOG_INTRO_HTML}
+				bottomHtml={null}
+				data={await loadHub(null, hub.nodes)}
+				root
 			/>
+		)
+	}
+	if (isGroup(category)) {
+		if (landing) notFound()
+		const { listing, nodes, categoryOrder } = await resolveGroup(category, searchParams)
+		if (listing.decision.kind === 'redirect') permanentRedirect(listing.decision.to)
+		if (listing.decision.kind === 'not_found' || !listing.response || !listing.query) notFound()
+		const crumbs = await trailOf(category, null)
+		if (!crumbs) notFound()
+		const hub = await loadHub(category, nodes, { strips: false })
+		return (
+			<Suspense>
+				<TypedCatalogPage
+					scope={{
+						categoryId: category._id,
+						path: listing.path,
+						name: category.name,
+						h1: category.seo.h1?.trim() || category.name,
+						crumbs,
+						definitions: [],
+						introHtml: category.seo.intro_html ?? null,
+						bottomHtml: category.seo.bottom_html ?? null,
+						pinned: null,
+						faq: [],
+						popularLandings: hub.landings,
+						categorySlug: null,
+						tiles: hub.tiles,
+						categoryOrder
+					}}
+					initialResponse={listing.response}
+					initialQuery={listing.query}
+				/>
+			</Suspense>
 		)
 	}
 	const { listing, landings } = await resolve(category, searchParams, landing)

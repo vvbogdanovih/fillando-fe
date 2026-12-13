@@ -82,6 +82,8 @@ describe('parseListingParams', () => {
 			'sort=random',
 			'limit=13',
 			'in_stock=0',
+			'on_sale=0',
+			'on_sale=1&on_sale=1',
 			'category=not-an-id',
 			'price.min=-1',
 			'f.label=a&f.label=a'
@@ -107,6 +109,14 @@ describe('listingQuery / apiQuery', () => {
 		const query = listingQuery(state)
 		expect(query).toBe('f.current.max=63&f.poles=four&in_stock=1&page=3')
 		expect(parse(query)!.filters).toEqual(state.filters)
+	})
+
+	it('reads «Акції» as on_sale=1 and sends it to the API as `on_sale: true` (owner, 2026-12-13)', () => {
+		const state = parse('on_sale=1&in_stock=1')!
+		expect(state.filters).toMatchObject({ on_sale: true, in_stock: true })
+		expect(listingQuery(state)).toBe('in_stock=1&on_sale=1')
+		expect(JSON.parse(apiFilters(state.filters))).toEqual({ in_stock: true, on_sale: true })
+		expect(JSON.parse(apiFilters(emptyFilters()))).toEqual({})
 	})
 
 	it('omits defaults and page 1', () => {

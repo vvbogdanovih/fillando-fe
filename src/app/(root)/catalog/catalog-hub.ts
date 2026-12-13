@@ -4,10 +4,11 @@ import { trackingQuery } from './typed-filters'
 import type { TypedListingDecision } from './typed-indexing'
 
 /**
- * The catalogue hub (Plan-0010 P20, owner 2026-11-03): `/catalog` and every group are navigation —
- * entry tiles, landing pills and product strips — never a product grid. A grid with only «Ціна»
- * and «Наявність» made shoppers take it for the place to filter, while the characteristics live
- * one click further, on the product category.
+ * The catalogue hub (Plan-0010 P20, owner 2026-11-03): `/catalog` is navigation — entry tiles,
+ * landing pills and product strips — never a product grid. Groups were hubs too until the owner
+ * gave them the grid of their whole branch (2026-12-13): the hub's extra click stood between the
+ * shopper and the products, and a sidebar with «Категорія» and «Акції» beside price and
+ * availability no longer reads as the only place to filter (`typed-route.tsx`, `resolveGroup`).
  */
 
 /**

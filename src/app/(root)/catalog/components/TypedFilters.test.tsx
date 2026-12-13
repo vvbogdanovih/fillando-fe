@@ -13,7 +13,7 @@ afterEach(() => {
 	vi.restoreAllMocks()
 })
 
-it('puts price and availability first, before the colour and the category dimensions', () => {
+it('puts the categories of a group first, then price and availability, then the dimensions', () => {
 	render(
 		<TypedFilters
 			definitions={[
@@ -59,7 +59,53 @@ it('puts price and availability first, before the colour and the category dimens
 	)
 	expect(
 		screen.getAllByRole('group').map(group => group.querySelector('legend')?.textContent)
-	).toEqual(['Ціна, ₴', 'Наявність', 'Колір', 'Тип пластику'])
+	).toEqual(['Категорія', 'Ціна, ₴', 'Наявність', 'Колір', 'Тип пластику'])
+})
+
+it('offers «Акції» while something is on sale and narrows a group by category (owner, 2026-12-13)', () => {
+	const onChange = vi.fn()
+	const facets = {
+		attributes: [],
+		categories: [
+			{ id: 'a', label: 'Автокомпресори', count: 1 },
+			{ id: 'b', label: 'Аксесуари для салону', count: 14 }
+		],
+		brands: [],
+		price: { min: 100, max: 900 },
+		in_stock: { true: 2, false: 1 },
+		on_sale: 3
+	}
+	const { rerender } = render(
+		<TypedFilters
+			definitions={[]}
+			facets={facets}
+			filters={emptyFilters()}
+			onChange={onChange}
+		/>
+	)
+	expect(
+		screen.getAllByRole('group').map(group => group.querySelector('legend')?.textContent)
+	).toEqual(['Категорія', 'Ціна, ₴', 'Наявність', 'Акції'])
+	fireEvent.click(screen.getByLabelText(/Товари зі знижкою/))
+	expect(onChange).toHaveBeenLastCalledWith({ ...emptyFilters(), on_sale: true })
+	fireEvent.click(screen.getByLabelText(/Аксесуари для салону/))
+	expect(onChange).toHaveBeenLastCalledWith({
+		...emptyFilters(),
+		on_sale: true,
+		category_ids: ['b']
+	})
+	// Nothing on sale and the tick off: no section; one category (a product category): none either.
+	rerender(
+		<TypedFilters
+			definitions={[]}
+			facets={{ ...facets, on_sale: 0, categories: [facets.categories[0]] }}
+			filters={emptyFilters()}
+			onChange={onChange}
+		/>
+	)
+	expect(
+		screen.getAllByRole('group').map(group => group.querySelector('legend')?.textContent)
+	).toEqual(['Ціна, ₴', 'Наявність'])
 })
 
 it('puts the colour where the category orders its definition (owner, 2026-11-07)', () => {

@@ -47,11 +47,13 @@ export interface HubData {
  * SERVER ONLY. Everything a hub shows below its scope (`category = null` — the whole catalogue —
  * or a group): the nodes come from the tree the route already read; landings, tile photos and
  * strips are decoration (their reads are caught), bounded to {@link HUB_DETAIL_READS} reads each
- * so a catalogue of thousands of categories costs no more than a page of them.
+ * so a catalogue of thousands of categories costs no more than a page of them. A group lists its
+ * products in a grid, so it asks for the tiles and landings only (`strips: false`).
  */
 export async function loadHub(
 	category: PublicCategory | null,
-	nodes: CatalogTreeNode[]
+	nodes: CatalogTreeNode[],
+	{ strips = true }: { strips?: boolean } = {}
 ): Promise<HubData> {
 	const products = nodes.filter(node => node.kind === 'product').slice(0, HUB_DETAIL_READS)
 	const [landingRows, details, onSale, newest, settings] = await Promise.all([
@@ -64,8 +66,8 @@ export async function loadHub(
 				}).catch(() => null)
 			)
 		),
-		loadStrip({ category_id: category?._id, filters: { on_sale: true } }),
-		loadStrip({ category_id: category?._id }),
+		strips ? loadStrip({ category_id: category?._id, filters: { on_sale: true } }) : [],
+		strips ? loadStrip({ category_id: category?._id }) : [],
 		category ? null : loadStorefrontSettings()
 	])
 	const landings = new Map(products.map((node, index) => [node.id, landingRows[index] ?? []]))

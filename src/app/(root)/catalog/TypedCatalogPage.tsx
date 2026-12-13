@@ -13,7 +13,9 @@ import { FilterDrawer } from '@/app/(root)/[category]/components/FilterDrawer'
 import { ProductGrid } from '@/app/(root)/[category]/components/ProductGrid'
 import { SortSelector } from '@/app/(root)/[category]/components/SortSelector'
 import type { CatalogItem } from '@/app/(root)/[category]/catalog.api'
+import { SubcategoryTiles } from './components/SubcategoryTiles'
 import { TypedFilters } from './components/TypedFilters'
+import type { HubTile } from './catalog-hub.server'
 import { FAMILY_LABELS } from '@/app/(root)/[category]/components/ColorFilter'
 import {
 	PopularLandings,
@@ -58,6 +60,14 @@ export interface TypedCatalogScope {
 	popularLandings: PopularLanding[]
 	/** Category slug and name for the landing tiles. */
 	categorySlug: string | null
+	/**
+	 * A group's sub-categories, the compact band above its grid; `null` on a product category.
+	 * A group's `popularLandings` are its product categories' («Популярні добірки»), each with its
+	 * own category.
+	 */
+	tiles?: HubTile[] | null
+	/** A group's product categories in the tree's order: the «Категорія» filter follows it. */
+	categoryOrder?: string[]
 }
 
 interface TypedCatalogPageProps {
@@ -148,12 +158,19 @@ function chips(
 			label: 'Є в наявності',
 			next: { ...filters, in_stock: undefined }
 		})
+	if (filters.on_sale)
+		result.push({
+			id: 'on_sale',
+			label: 'Акції',
+			next: { ...filters, on_sale: undefined }
+		})
 	return result
 }
 
 /**
- * A typed listing: a v2 product category or one of its typed landings (TD-0013 F06–F07); the
- * whole catalogue and groups are the hub (`CatalogHub`, Plan-0010 P20). The URL is the state —
+ * A typed listing: a group with every product of its branch (owner, 2026-12-13 — its
+ * sub-categories as a compact band above the grid), a v2 product category or one of its typed
+ * landings (TD-0013 F06–F07); the whole catalogue is the hub (`CatalogHub`, Plan-0010 P20). The URL is the state —
  * the server rendered exactly this address, and every control writes a new address rather than
  * local state, so the back button, a reload and a shared link all reproduce the same listing.
  */
@@ -222,10 +239,23 @@ export function TypedCatalogPage({ scope, initialResponse, initialQuery }: Typed
 	const filtered = hasFilters(state.filters)
 	const total = data?.total ?? 0
 	const totalPages = Math.max(1, Math.ceil(total / state.limit))
+	// The backend counts categories by id; the shopper reads them in the tiles' order.
+	const facets = data?.facets
+		? {
+				...data.facets,
+				categories: scope.categoryOrder
+					? [...data.facets.categories].sort(
+							(a, b) =>
+								scope.categoryOrder!.indexOf(a.id) -
+								scope.categoryOrder!.indexOf(b.id)
+						)
+					: data.facets.categories
+			}
+		: null
 	const filterPanel = (prefix: string) => (
 		<TypedFilters
 			definitions={definitions}
-			facets={data?.facets ?? null}
+			facets={facets}
 			filters={state.filters}
 			onChange={setFilters}
 			idPrefix={prefix}
@@ -276,6 +306,13 @@ export function TypedCatalogPage({ scope, initialResponse, initialQuery }: Typed
 					className='description mb-8 max-w-[70ch] overflow-x-auto'
 					dangerouslySetInnerHTML={{ __html: scope.introHtml }}
 				/>
+			)}
+
+			{scope.tiles && (
+				<>
+					<SubcategoryTiles label={`Розділи: ${scope.name}`} tiles={scope.tiles} />
+					<PopularLandings title='Популярні добірки' landings={scope.popularLandings} />
+				</>
 			)}
 
 			{scope.categorySlug && (
