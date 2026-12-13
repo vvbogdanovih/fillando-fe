@@ -94,6 +94,8 @@ export interface TypedCatalogResponse {
 		brands: CountFacet[]
 		price: { min: number | null; max: number | null }
 		in_stock: { true: number; false: number }
+		/** SKUs on a live promotion under every other filter; absent from an older backend. */
+		on_sale?: number
 		/** Colour families of a colour-axis category, self-excluding counts; absent elsewhere. */
 		colors?: { family: string; count: number; hex_stops: string[] }[]
 	}

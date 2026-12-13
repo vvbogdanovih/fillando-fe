@@ -242,12 +242,13 @@ const countOptions = (rows: CountFacet[]) =>
 	rows.map(row => ({ value: row.id, label: row.label, count: row.count }))
 
 /**
- * The typed catalogue's filters: price and availability on top (common to every scope), then the
- * category's own configuration (TD-0013 F07) — every filterable characteristic in the category
- * order, a list for discrete values and two bounds for a numeric range. A dimension with fewer
- * than two values over the scope is not offered unless something in it is already chosen — a
- * choice the shopper cannot see is a choice they cannot undo. There is no category dimension:
- * only a product category lists (the whole catalogue and groups are the hub, Plan-0010 P20).
+ * The typed catalogue's filters. On a group the product categories below it come first (owner,
+ * 2026-12-13: the group lists its whole branch, and «which kind of thing» is the first question);
+ * a product category has one, so the section never shows there. Then price, availability and
+ * «Акції» (common to every scope), then the category's own configuration (TD-0013 F07) — every
+ * filterable characteristic in the category order, a list for discrete values and two bounds for
+ * a numeric range. A dimension with fewer than two values over the scope is not offered unless
+ * something in it is already chosen — a choice the shopper cannot see is a choice they cannot undo.
  */
 export function TypedFilters({
 	definitions,
@@ -277,6 +278,30 @@ export function TypedFilters({
 	const facetFor = (key: string): AttributeFacet | undefined =>
 		facets?.attributes.find(facet => facet.key === key)
 	const sections: ReactNode[] = []
+
+	if (facets && (facets.categories.length > 1 || filters.category_ids.length)) {
+		const options = countOptions(facets.categories)
+		// A chosen category is always listed, even when the facet no longer returns it.
+		for (const id of filters.category_ids)
+			if (!options.some(option => option.value === id))
+				options.push({ value: id, label: 'Обрана категорія', count: 0 })
+		sections.push(
+			<Section key='categories' title='Категорія'>
+				<CheckList
+					idPrefix={idPrefix}
+					name='category'
+					options={options}
+					selected={filters.category_ids}
+					onToggle={id =>
+						change(current => ({
+							...current,
+							category_ids: toggleIn(current.category_ids, id)
+						}))
+					}
+				/>
+			</Section>
+		)
+	}
 
 	// Price and availability come first: they exist for every category, group and the whole
 	// catalogue (the backend counts them for any scope), unlike the category's own dimensions.
@@ -322,6 +347,27 @@ export function TypedFilters({
 						change(current => ({
 							...current,
 							in_stock: current.in_stock ? undefined : true
+						}))
+					}
+				/>
+			</Section>
+		)
+
+	// «Акції» (TD-0012): only while something in the scope is on sale, or the tick is on.
+	if (facets && ((facets.on_sale ?? 0) > 0 || filters.on_sale))
+		sections.push(
+			<Section key='on_sale' title='Акції'>
+				<CheckList
+					idPrefix={idPrefix}
+					name='on_sale'
+					options={[
+						{ value: 'yes', label: 'Товари зі знижкою', count: facets.on_sale ?? 0 }
+					]}
+					selected={filters.on_sale ? ['yes'] : []}
+					onToggle={() =>
+						change(current => ({
+							...current,
+							on_sale: current.on_sale ? undefined : true
 						}))
 					}
 				/>

@@ -26,8 +26,8 @@ const serviceLink =
 	'text-primary-strong inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-80'
 
 /**
- * The catalogue hub (Plan-0010 P20): `/catalog` and every group — one column, the width of the
- * page (owner, 2026-11-14). The entry tiles are the navigation: one is a row, two share it, more
+ * The catalogue hub (Plan-0010 P20): `/catalog` — one column, the width of the page (owner,
+ * 2026-11-14); a group lists its branch instead (owner, 2026-12-13, `TypedCatalogPage`). The entry tiles are the navigation: one is a row, two share it, more
  * make an even grid, and a tile sizes itself by its own width (`@container`). The left column that
  * repeated them is gone — it took a quarter of the page from the strips below; «Прайс-лист» and
  * «Опт» stand beside the heading. Then the landings as pills («Популярні добірки»; never a

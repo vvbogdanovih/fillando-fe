@@ -35,10 +35,25 @@ vi.mock('./TypedCatalogPage', async () => {
 		'@/common/components/Breadcrumbs'
 	)
 	return {
-		TypedCatalogPage: ({ scope }: { scope: { crumbs: Crumb[]; introHtml: string | null } }) => (
+		TypedCatalogPage: ({
+			scope
+		}: {
+			scope: {
+				crumbs: Crumb[]
+				introHtml: string | null
+				tiles?: { href: string; name: string }[] | null
+			}
+		}) => (
 			<div data-testid='listing'>
 				<Breadcrumbs items={scope.crumbs} />
 				{scope.introHtml && <p data-testid='intro'>{scope.introHtml}</p>}
+				{scope.tiles && (
+					<ul data-testid='tiles'>
+						{scope.tiles.map(tile => (
+							<li key={tile.href}>{tile.href}</li>
+						))}
+					</ul>
+				)}
 			</div>
 		)
 	}
@@ -248,7 +263,7 @@ describe('TypedRoute hub (Plan-0010 P20)', () => {
 		vi.unstubAllGlobals()
 	})
 
-	it('renders a group as a hub of its children, with its own SEO text', async () => {
+	it('lists a whole group under its sub-categories, with its own SEO text (owner, 2026-12-13)', async () => {
 		loadCatalogTree.mockResolvedValue([
 			{
 				...filament,
@@ -275,16 +290,24 @@ describe('TypedRoute hub (Plan-0010 P20)', () => {
 			}
 		})
 		const page = render(
-			(await TypedRoute({ category: group, searchParams: {} })) as ReactElement
+			(await TypedRoute({
+				category: group,
+				searchParams: { sort: 'price_asc' }
+			})) as ReactElement
 		)
-		const sections = page.getByRole('navigation', { name: 'Розділи: Друк' })
-		expect([...sections.querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual([
-			'/filament'
-		])
+		// The grid of the branch: every product category below may narrow it (`category=`), and a
+		// view parameter is a working page, not the hub's 404.
+		expect(loadTypedListing).toHaveBeenCalledWith(group, { sort: 'price_asc' }, ['f1'])
+		expect(page.getByTestId('listing')).toBeTruthy()
+		expect(page.getByTestId('tiles').textContent).toBe('/filament')
 		// «Прайс-лист» and «Опт» belong to the whole catalogue only.
 		expect(page.queryByRole('link', { name: 'Опт' })).toBeNull()
-		expect(page.getByText('Усе для друку')).toBeTruthy()
+		expect(page.getByText('<p>Усе для друку</p>')).toBeTruthy()
 		expect(page.queryByText('Філамент для 3D-друку')).toBeNull()
+		// No strip is read for a group: its products are the grid.
+		expect(
+			serverFetch.mock.calls.some(([url]) => String(url).startsWith('/products/catalog/v2'))
+		).toBe(false)
 	})
 
 	it('answers 404 for a listing parameter on a hub; a product category stays a listing', async () => {
