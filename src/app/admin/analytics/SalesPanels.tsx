@@ -31,7 +31,7 @@ export function FinancePanel({ summary: s }: { summary: Summary }) {
 		<>
 			<div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
 				<KpiTile
-					label='Виручка після знижок'
+					label='Чиста виручка (виконані й оплачені)'
 					value={money(total)}
 					hint={'Замовлень · ' + s.sales.length}
 				/>
