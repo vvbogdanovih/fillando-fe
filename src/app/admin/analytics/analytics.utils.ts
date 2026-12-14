@@ -17,13 +17,22 @@ import type { BreakdownRow, HeatmapCell, OrderStatsTotals, WeekdayPoint } from '
  * zone to keep it so.
  */
 
-export type PeriodPreset = 'today' | '7d' | '14d' | '30d' | '90d' | 'this_month' | 'last_month'
+export type PeriodPreset =
+	| 'today'
+	| '7d'
+	| '14d'
+	| '30d'
+	| '45d'
+	| '90d'
+	| 'this_month'
+	| 'last_month'
 
 export const PERIOD_PRESETS: ReadonlyArray<{ key: PeriodPreset; label: string }> = [
 	{ key: 'today', label: 'Сьогодні' },
 	{ key: '7d', label: '7 днів' },
 	{ key: '14d', label: '14 днів' },
 	{ key: '30d', label: '30 днів' },
+	{ key: '45d', label: '45 днів' },
 	{ key: '90d', label: '90 днів' },
 	{ key: 'this_month', label: 'Цей місяць' },
 	{ key: 'last_month', label: 'Минулий місяць' }
@@ -79,6 +88,8 @@ export const periodForPreset = (preset: PeriodPreset, today: string): AnalyticsP
 			return { from: shiftDay(today, -13), to: today }
 		case '30d':
 			return { from: shiftDay(today, -29), to: today }
+		case '45d':
+			return { from: shiftDay(today, -44), to: today }
 		case '90d':
 			return { from: shiftDay(today, -89), to: today }
 		case 'this_month':
