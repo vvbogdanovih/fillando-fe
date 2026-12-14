@@ -8,6 +8,7 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL!
 export const CATEGORY_TREE_PAGE_MAX = 1000
 
 export const API_URLS = {
+	ANALYTICS: { BASE: '/admin/analytics', ADS: '/admin/analytics/google-ads' },
 	CATALOG_SITEMAP: '/catalog/sitemap', // GET — index of the URL set's parts (revision, epoch, parts)
 	CATALOG_SITEMAP_PART: '/catalog/sitemap/part', // GET ?revision&epoch[&from][&to] — one part
 	PARTNER_TOKENS: '/admin/api-tokens',
