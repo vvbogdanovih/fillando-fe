@@ -1,7 +1,4 @@
-import { isCalendarDay, MAX_PERIOD_DAYS } from './analytics.utils'
-import type { AdsDay } from './business.api'
-
-// Google quotes dates and decimal commas. Product titles can contain newlines and escaped quotes.
+// Google quotes decimal commas. Product titles can contain newlines and escaped quotes.
 function records(text: string) {
 	const rows: string[][] = []
 	let quoted = false,
@@ -41,75 +38,6 @@ function amount(raw: string, integer = false) {
 	)
 		throw Error('Перевір формат чисел і валюту у звіті. Потрібні суми у гривнях.')
 	return Number(v)
-}
-
-const months = [
-	'січ',
-	'лют',
-	'бер',
-	'квіт',
-	'трав',
-	'черв',
-	'лип',
-	'серп',
-	'вер',
-	'жовт',
-	'лист',
-	'груд'
-]
-function calendar(raw: string) {
-	if (isCalendarDay(raw)) return raw
-	const parts = /^(?:[а-яіїє]+,\s*)?(\d{1,2})\s+([а-яіїє]+)\.?\s+(\d{4})(?:\s*р\.?)?$/i.exec(
-		String(raw)
-	)
-	if (parts) {
-		const m = months.findIndex(x => parts[2].toLowerCase().startsWith(x)) + 1
-		const key = [parts[3], String(m).padStart(2, '0'), parts[1].padStart(2, '0')].join('-')
-		if (isCalendarDay(key)) return key
-	}
-	throw Error('Не вдалося прочитати дату у звіті.')
-}
-
-export function parseDaily(files: string[], today: string) {
-	const result = new Map<string, AdsDay>()
-	for (const file of files) {
-		const rows = records(file)
-		const start = rows.findIndex(r => r.includes('Дата'))
-		const header = rows[start] ?? []
-		const columns = [
-			['Вартість', 'spend'],
-			['Кліки', 'clicks'],
-			['Покази', 'impressions'],
-			['Цінність конверсії', 'conversion_value'],
-			['Цінність конв.', 'conversion_value']
-		] as const
-		if (
-			start < 0 ||
-			!header.some(c => ['Вартість', 'Цінність конверсії', 'Цінність конв.'].includes(c)) ||
-			rows.length === start + 1
-		)
-			throw Error('Вибери денний CSV з полями «Дата» і «Вартість» або «Цінність конверсії».')
-		for (const row of rows.slice(start + 1)) {
-			if (row.length !== header.length)
-				throw Error('Кількість полів не збігається із заголовком CSV.')
-			const day = calendar(row[header.indexOf('Дата')])
-			if (day > today) throw Error('Звіт містить майбутню дату.')
-			if (header.includes('Код валюти') && row[header.indexOf('Код валюти')] !== 'UAH')
-				throw Error('Потрібен звіт у гривнях.')
-			const current: AdsDay = result.get(day) ?? { day }
-			for (const [name, key] of columns) {
-				const i = header.indexOf(name)
-				if (i < 0) continue
-				if (current[key] !== undefined)
-					throw Error('Повтор показника за ' + day + '. Вибери один підсумок за день.')
-				current[key] = amount(row[i], key === 'clicks' || key === 'impressions')
-			}
-			result.set(day, current)
-		}
-	}
-	if (!result.size || result.size > MAX_PERIOD_DAYS)
-		throw Error('За один раз можна додати від 1 до 366 днів.')
-	return [...result.values()].sort((a, b) => a.day.localeCompare(b.day))
 }
 
 export function parseProducts(text: string) {

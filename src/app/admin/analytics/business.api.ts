@@ -35,11 +35,5 @@ export type Sale = BusinessData['sales'][number]
 
 export const businessApi = {
 	get: (params: OrderStatsQuery): Promise<BusinessData> =>
-		httpService.get(API_URLS.ANALYTICS.BASE, { params, schema: businessSchema }),
-	saveAds: (days: AdsDay[]): Promise<{ days: number }> =>
-		httpService.put(
-			API_URLS.ANALYTICS.ADS,
-			{ days },
-			{ schema: z.object({ days: z.number() }) }
-		)
+		httpService.get(API_URLS.ANALYTICS.BASE, { params, schema: businessSchema })
 }
