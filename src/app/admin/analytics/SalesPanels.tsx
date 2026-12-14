@@ -81,8 +81,8 @@ export function FinancePanel({ summary: s }: { summary: Summary }) {
 				)}
 				{s.spend === null && (
 					<p className='mt-2 text-amber-800'>
-						У вкладці «Реклама» додай витрати за решту днів ({s.days - s.covered}), щоб
-						побачити результат після реклами. За дні без витрат укажи 0.
+						Немає даних Google Ads за {s.days - s.covered} дн., тому результат після
+						реклами за цей період не показано.
 					</p>
 				)}
 			</div>

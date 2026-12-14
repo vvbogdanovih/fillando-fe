@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { Input } from '@/common/components/ui/input'
 import { KpiTile } from '../_components/KpiTile'
 import { BusinessTrend } from './BusinessTrend'
-import { AdsImport } from './AdsImport'
 import { BusinessTable, money, percent } from './BusinessTable'
-import { formatDayFull, type AnalyticsPeriod } from './analytics.utils'
+import { formatDayFull } from './analytics.utils'
 import { ratio, revenue, sumMoney, type Summary } from './business.utils'
 import { parseProducts } from './google-csv'
 
@@ -110,15 +109,7 @@ function ProductReport() {
 	)
 }
 
-export function AdvertisingPanel({
-	summary: s,
-	today,
-	onPeriod
-}: {
-	summary: Summary
-	today: string
-	onPeriod: (period: AnalyticsPeriod) => void
-}) {
+export function AdvertisingPanel({ summary: s }: { summary: Summary }) {
 	const taggedRevenue = revenue(s.tagged)
 	return (
 		<>
@@ -151,11 +142,11 @@ export function AdvertisingPanel({
 			</div>
 			{s.spend === null && (
 				<p className='rounded-lg bg-amber-50 p-3 text-sm text-amber-900'>
-					Бракує витрат за {s.days - s.covered} дн. Показники за весь період зʼявляться
-					після заповнення пропусків. Дні без реклами внеси з нульовими витратами.
+					Немає даних Google Ads за {s.days - s.covered} дн. Вони завантажуються
+					автоматично щогодини за останні 30 днів. Показники за весь період зʼявляться,
+					коли всі дні матимуть дані.
 				</p>
 			)}
-			<AdsImport today={today} defaultOpen={!s.covered} onPeriod={onPeriod} />
 			<h2 className='font-semibold'>Замовлення з позначкою кліку Google</h2>
 			<div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
 				<KpiTile

@@ -54,7 +54,7 @@ export function BusinessAnalytics({ view }: { view: 'finance' | 'ads' | 'repeat'
 					</Button>
 				</div>
 			) : view === 'ads' ? (
-				<AdvertisingPanel summary={summary} today={today} onPeriod={change} />
+				<AdvertisingPanel summary={summary} />
 			) : view === 'finance' ? (
 				<FinancePanel summary={summary} />
 			) : (
