@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { cn } from '@/common/utils/shad-cn.utils'
+import { Ads } from './ads/Ads'
 import { BusinessAnalytics } from './analytics/BusinessAnalytics'
 import { OrdersAnalytics } from './analytics/OrdersAnalytics'
 import { NovaPostSyncSection } from './nova-post/NovaPostSyncSection'
@@ -12,6 +13,7 @@ const views = [
 	['orders', 'Замовлення'],
 	['finance', 'Фінанси'],
 	['ads', 'Реклама'],
+	['ad-products', 'Реклама товарів'],
 	['repeat', 'Повторні покупки']
 ] as const
 
@@ -47,8 +49,14 @@ export const Dashboard = () => {
 					)
 				})}
 			</nav>
-			<section className='mt-5' aria-label='Показники за період'>
-				{view === 'orders' ? <OrdersAnalytics /> : <BusinessAnalytics view={view} />}
+			<section className='mt-5' aria-label='Показники'>
+				{view === 'orders' ? (
+					<OrdersAnalytics />
+				) : view === 'ad-products' ? (
+					<Ads />
+				) : (
+					<BusinessAnalytics view={view} />
+				)}
 			</section>
 			<section className='mt-10 space-y-4' aria-labelledby='admin-data-heading'>
 				<h2 id='admin-data-heading' className='text-sm font-medium text-gray-700'>
