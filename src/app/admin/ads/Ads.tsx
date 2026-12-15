@@ -15,14 +15,18 @@ import { adsApi } from './ads.api'
 import {
 	ADS_MODE_LABELS,
 	adsRulesFormSchema,
+	DEFAULT_ADS_SORT,
 	filterRows,
 	rowNote,
+	sortRows,
 	type AdsFilter,
 	type AdsJournalEntry,
 	type AdsMode,
 	type AdsOverview,
 	type AdsRow,
-	type AdsRules
+	type AdsRules,
+	type AdsSort,
+	type AdsSortKey
 } from './ads.schema'
 
 const QUERY_KEY = ['admin', 'ads'] as const
@@ -205,6 +209,15 @@ const pageList = (page: number, totalPages: number): (number | null)[] => {
 	return shown.flatMap((p, i) => (i > 0 && p - shown[i - 1] > 1 ? [null, p] : [p]))
 }
 
+const SORT_COLUMNS: { key: AdsSortKey; label: string }[] = [
+	{ key: 'name', label: 'Товар' },
+	{ key: 'clicks', label: 'Кліки' },
+	{ key: 'cost', label: 'Витрати' },
+	{ key: 'conversions', label: 'Покупки' },
+	{ key: 'value', label: 'Продажі' },
+	{ key: 'roas_percent', label: 'Окупність' }
+]
+
 const FILTERS: { key: AdsFilter; label: string }[] = [
 	{ key: 'all', label: 'Усі' },
 	{ key: 'proposals', label: 'Пропозиції' },
@@ -226,7 +239,20 @@ const ProductsTable = ({
 	const [filter, setFilter] = useState<AdsFilter>('all')
 	const [query, setQuery] = useState('')
 	const [pageState, setPage] = useState(1)
-	const rows = useMemo(() => filterRows(data.rows, filter, query), [data.rows, filter, query])
+	const [sort, setSort] = useState<AdsSort>(DEFAULT_ADS_SORT)
+	const rows = useMemo(
+		() => sortRows(filterRows(data.rows, filter, query), sort),
+		[data.rows, filter, query, sort]
+	)
+	/** Same column again flips the direction; a new one starts where it is most useful. */
+	const sortBy = (key: AdsSortKey) => {
+		setSort(prev =>
+			prev.key === key
+				? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+				: { key, dir: key === 'name' || key === 'roas_percent' ? 'asc' : 'desc' }
+		)
+		setPage(1)
+	}
 	const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
 	// A mode change can move a row out of the current filter and shorten the list under us.
 	const page = Math.min(pageState, totalPages)
@@ -270,12 +296,42 @@ const ProductsTable = ({
 				<table className='w-full min-w-[920px] text-sm'>
 					<thead>
 						<tr className='border-b bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase'>
-							<th className='px-3 py-2'>Товар</th>
-							<th className='px-3 py-2 text-right'>Кліки</th>
-							<th className='px-3 py-2 text-right'>Витрати</th>
-							<th className='px-3 py-2 text-right'>Покупки</th>
-							<th className='px-3 py-2 text-right'>Продажі</th>
-							<th className='px-3 py-2 text-right'>Окупність</th>
+							{SORT_COLUMNS.map(column => {
+								const active = sort.key === column.key
+								return (
+									<th
+										key={column.key}
+										aria-sort={
+											active
+												? sort.dir === 'asc'
+													? 'ascending'
+													: 'descending'
+												: 'none'
+										}
+										className={cn(
+											'px-3 py-2',
+											column.key !== 'name' && 'text-right'
+										)}
+									>
+										<button
+											type='button'
+											onClick={() => sortBy(column.key)}
+											className={cn(
+												'inline-flex items-center gap-1 uppercase hover:text-gray-900',
+												active && 'text-gray-900'
+											)}
+										>
+											{column.label}
+											<span
+												aria-hidden
+												className={cn(!active && 'opacity-30')}
+											>
+												{active ? (sort.dir === 'asc' ? '↑' : '↓') : '↕'}
+											</span>
+										</button>
+									</th>
+								)
+							})}
 							<th className='px-3 py-2'>Режим реклами</th>
 							<th className='px-3 py-2'>Хто вирішив</th>
 						</tr>
@@ -376,7 +432,8 @@ const ProductsTable = ({
 					{rows.length === 0
 						? 'Показано 0 з 0'
 						: `Показано ${start + 1}–${Math.min(start + PAGE_SIZE, rows.length)} з ${rows.length}`}
-					, спершу найдорожчі в рекламі. Окупність = продажі ÷ витрати.
+					. Натисніть на заголовок стовпця, щоб відсортувати. Окупність = продажі ÷
+					витрати.
 				</p>
 				{totalPages > 1 && (
 					<nav aria-label='Сторінки таблиці товарів' className='flex items-center gap-1'>

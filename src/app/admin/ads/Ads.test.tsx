@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Ads } from './Ads'
-import { filterRows, rowNote, type AdsOverview, type AdsRow } from './ads.schema'
+import { filterRows, rowNote, sortRows, type AdsOverview, type AdsRow } from './ads.schema'
 
 // vitest runs without `globals`, so RTL's automatic cleanup is not registered.
 afterEach(cleanup)
@@ -213,6 +213,20 @@ describe('Ads', () => {
 		expect(screen.getByText(/Показано 1–32 з 32/)).toBeTruthy()
 	})
 
+	it('sorts by a column header and flips on the second click', async () => {
+		getOverview.mockResolvedValue(overview())
+		renderAds()
+
+		const skus = () => screen.getAllByText(/^FL-\d{6}$/).map(node => node.textContent)
+		await screen.findByText('FL-000319')
+		expect(skus()).toEqual(['FL-000319', 'FL-000335'])
+
+		fireEvent.click(screen.getByRole('button', { name: /Окупність/ }))
+		expect(skus()).toEqual(['FL-000335', 'FL-000319'])
+		fireEvent.click(screen.getByRole('button', { name: /Окупність/ }))
+		expect(skus()).toEqual(['FL-000319', 'FL-000335'])
+	})
+
 	it('marks what the autopilot did, in the row and in the journal', async () => {
 		getOverview.mockResolvedValue(
 			overview({
@@ -261,5 +275,21 @@ describe('ads helpers', () => {
 		)
 		expect(rowNote(row(), rules)).toBeNull()
 		expect(rowNote(row({ mode: 'off', roas_percent: 0 }), rules)).toBeNull()
+	})
+
+	it('keeps SKUs with nothing spent last when sorting by payback, in both directions', () => {
+		const idle = row({ sku: 'FL-000001', cost: 0, clicks: 0, roas_percent: null })
+		const rows = [row(), idle, blanket]
+		expect(sortRows(rows, { key: 'roas_percent', dir: 'asc' }).map(r => r.sku)).toEqual([
+			'FL-000335',
+			'FL-000319',
+			'FL-000001'
+		])
+		expect(sortRows(rows, { key: 'roas_percent', dir: 'desc' }).map(r => r.sku)).toEqual([
+			'FL-000319',
+			'FL-000335',
+			'FL-000001'
+		])
+		expect(sortRows(rows, { key: 'name', dir: 'asc' })[0].sku).toBe('FL-000319')
 	})
 })

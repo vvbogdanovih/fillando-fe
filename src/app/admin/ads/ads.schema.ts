@@ -121,3 +121,24 @@ export const rowNote = (row: AdsRow, rules: AdsRules): string | null => {
 		return `Замало кліків: ${row.clicks} з ${rules.min_clicks}`
 	return null
 }
+
+export type AdsSortKey = 'name' | 'clicks' | 'cost' | 'conversions' | 'value' | 'roas_percent'
+export type AdsSort = { key: AdsSortKey; dir: 'asc' | 'desc' }
+
+/** The backend's own order: what costs the most comes first. */
+export const DEFAULT_ADS_SORT: AdsSort = { key: 'cost', dir: 'desc' }
+
+/**
+ * A SKU with nothing spent has no payback at all — it goes last in either direction, so
+ * «найгірша окупність» shows the SKUs that lose money, not the hundreds that were never clicked.
+ */
+export const sortRows = (rows: AdsRow[], sort: AdsSort): AdsRow[] => {
+	const sign = sort.dir === 'asc' ? 1 : -1
+	return [...rows].sort((a, b) => {
+		if (sort.key === 'name') return sign * a.name.localeCompare(b.name, 'uk')
+		const x = a[sort.key]
+		const y = b[sort.key]
+		if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1
+		return sign * (x - y) || b.cost - a.cost
+	})
+}
