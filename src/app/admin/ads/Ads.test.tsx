@@ -1,0 +1,174 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Ads } from './Ads'
+import { filterRows, rowNote, type AdsOverview, type AdsRow } from './ads.schema'
+
+// vitest runs without `globals`, so RTL's automatic cleanup is not registered.
+afterEach(cleanup)
+beforeEach(() => vi.clearAllMocks())
+
+const getOverview = vi.fn()
+const setMode = vi.fn().mockResolvedValue({})
+const snooze = vi.fn().mockResolvedValue({})
+const updateRules = vi.fn().mockResolvedValue({})
+const revert = vi.fn().mockResolvedValue({})
+vi.mock('./ads.api', () => ({
+	adsApi: {
+		getOverview: () => getOverview(),
+		setMode: (sku: string, mode: string) => setMode(sku, mode),
+		snooze: (sku: string) => snooze(sku),
+		updateRules: (rules: unknown) => updateRules(rules),
+		revert: (id: string) => revert(id)
+	}
+}))
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
+
+const row = (over: Partial<AdsRow> = {}): AdsRow => ({
+	sku: 'FL-000319',
+	name: 'АВР TOMZN TOQ5 2P — 63 А',
+	slug: 'avr-63',
+	clicks: 681,
+	cost: 2838,
+	conversions: 14,
+	value: 25290,
+	roas_percent: 891,
+	mode: 'auto',
+	decided_at: null,
+	snoozed_until: null,
+	proposal: false,
+	...over
+})
+const blanket = row({
+	sku: 'FL-000335',
+	name: 'Електроковдра Warm Home',
+	clicks: 218,
+	cost: 1714,
+	conversions: 3,
+	value: 5880,
+	roas_percent: 343,
+	proposal: true
+})
+const rules = { min_clicks: 80, min_roas_percent: 500, snooze_days: 30 }
+
+const overview = (over: Partial<AdsOverview> = {}): AdsOverview => ({
+	period: { from: '2026-11-17', to: '2026-12-14' },
+	fetched_at: '2026-12-15T07:20:00.000Z',
+	stats_error: null,
+	rules,
+	totals: {
+		cost: 32819,
+		value: 337181,
+		clicks: 3309,
+		conversions: 124,
+		roas_percent: 1027,
+		total: 2,
+		off: 0
+	},
+	rows: [row(), blanket],
+	journal: [
+		{
+			id: 'j1',
+			sku: 'FL-000351',
+			name: 'Кухонна мийка',
+			action: 'mode',
+			from: 'auto',
+			to: 'off',
+			created_at: '2026-12-10T09:00:00.000Z',
+			reverted_at: null
+		}
+	],
+	...over
+})
+
+const renderAds = () =>
+	render(
+		<QueryClientProvider
+			client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+		>
+			<Ads />
+		</QueryClientProvider>
+	)
+
+describe('Ads', () => {
+	it('proposes only what the backend marks and switches it off on the owner’s click', async () => {
+		getOverview.mockResolvedValue(overview())
+		renderAds()
+
+		const proposals = await screen.findByRole('region', { name: /Пропозиції · 1/ })
+		expect(within(proposals).getByText('Електроковдра Warm Home')).toBeTruthy()
+		expect(within(proposals).queryByText(/АВР TOMZN/)).toBeNull()
+
+		fireEvent.click(within(proposals).getByRole('button', { name: 'Вимкнути рекламу' }))
+		await waitFor(() => expect(setMode).toHaveBeenCalledWith('FL-000335', 'off'))
+	})
+
+	it('«Залишити» snoozes instead of changing the mode', async () => {
+		getOverview.mockResolvedValue(overview())
+		renderAds()
+
+		fireEvent.click(await screen.findByRole('button', { name: /Залишити на 30 дн/ }))
+		await waitFor(() => expect(snooze).toHaveBeenCalledWith('FL-000335'))
+		expect(setMode).not.toHaveBeenCalled()
+	})
+
+	it('sets a mode from the row and undoes a journal entry', async () => {
+		getOverview.mockResolvedValue(overview())
+		renderAds()
+
+		fireEvent.change(await screen.findByLabelText('Режим реклами: АВР TOMZN TOQ5 2P — 63 А'), {
+			target: { value: 'always' }
+		})
+		await waitFor(() => expect(setMode).toHaveBeenCalledWith('FL-000319', 'always'))
+
+		fireEvent.click(screen.getByRole('button', { name: 'Відкотити' }))
+		await waitFor(() => expect(revert).toHaveBeenCalledWith('j1'))
+	})
+
+	it('keeps the modes usable and says why when Google Ads gave nothing', async () => {
+		getOverview.mockResolvedValue(
+			overview({ fetched_at: null, stats_error: 'Google Ads (PERMISSION_DENIED).' })
+		)
+		renderAds()
+
+		expect(await screen.findByText('Немає статистики Google Ads')).toBeTruthy()
+		expect(screen.getByText(/PERMISSION_DENIED/)).toBeTruthy()
+		expect(screen.getByLabelText('Режим реклами: Електроковдра Warm Home')).toBeTruthy()
+	})
+
+	it('refuses rules that are not whole positive numbers', async () => {
+		getOverview.mockResolvedValue(overview())
+		renderAds()
+
+		fireEvent.change(await screen.findByLabelText('Кліків за 28 днів не менше'), {
+			target: { value: '0' }
+		})
+		fireEvent.click(screen.getByRole('button', { name: 'Зберегти правила' }))
+		expect(updateRules).not.toHaveBeenCalled()
+
+		fireEvent.change(screen.getByLabelText('Кліків за 28 днів не менше'), {
+			target: { value: '120' }
+		})
+		fireEvent.click(screen.getByRole('button', { name: 'Зберегти правила' }))
+		await waitFor(() => expect(updateRules).toHaveBeenCalledWith({ ...rules, min_clicks: 120 }))
+	})
+})
+
+describe('ads helpers', () => {
+	it('filters by mode, by proposal and by name or SKU', () => {
+		const rows = [row(), blanket, row({ sku: 'FL-000351', name: 'Мийка', mode: 'off' })]
+		expect(filterRows(rows, 'proposals', '').map(r => r.sku)).toEqual(['FL-000335'])
+		expect(filterRows(rows, 'off', '').map(r => r.sku)).toEqual(['FL-000351'])
+		expect(filterRows(rows, 'all', 'fl-000319').map(r => r.sku)).toEqual(['FL-000319'])
+		expect(filterRows(rows, 'all', 'ковдра')).toHaveLength(1)
+	})
+
+	it('explains a weak SKU that is not proposed yet', () => {
+		expect(rowNote(blanket, rules)).toBe('Радить вимкнути')
+		expect(rowNote(row({ clicks: 48, cost: 638, value: 0, roas_percent: 0 }), rules)).toBe(
+			'Замало кліків: 48 з 80'
+		)
+		expect(rowNote(row(), rules)).toBeNull()
+		expect(rowNote(row({ mode: 'off', roas_percent: 0 }), rules)).toBeNull()
+	})
+})

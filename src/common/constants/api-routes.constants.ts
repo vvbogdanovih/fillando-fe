@@ -166,6 +166,13 @@ export const API_URLS = {
 		GOOGLE_SHOPPING_STATUS: `/feeds/google-shopping/status`, // GET — admin: last generation summary, readiness, last error
 		GOOGLE_SHOPPING_REGENERATE: `/feeds/google-shopping/regenerate` // POST — admin: rebuild now, returns the summary; 409 while running
 	},
+	ADS_CONTROL: {
+		BASE: `/admin/ads`, // GET — admin: Google Shopping results per SKU for 28 days, modes, proposals, rules, journal
+		PRODUCT: (sku: string) => `/admin/ads/products/${encodeURIComponent(sku)}`, // PATCH { mode: auto | always | off }
+		PRODUCT_SNOOZE: (sku: string) => `/admin/ads/products/${encodeURIComponent(sku)}/snooze`, // POST — «Залишити»: no proposal for snooze_days
+		RULES: `/admin/ads/rules`, // PUT { min_clicks, min_roas_percent, snooze_days }
+		JOURNAL_REVERT: (id: string) => `/admin/ads/journal/${id}/revert` // POST — undo one journal entry; 409 if changed again later
+	},
 	WHOLESALE: {
 		BASE: `/wholesale-inquiries`, // POST — public inquiry form; GET — admin paginated list
 		STATUS: (id: string) => `/wholesale-inquiries/${id}/status` // PATCH — admin change inquiry status
