@@ -22,7 +22,6 @@ import {
 	Banknote,
 	Handshake,
 	Truck,
-	Megaphone,
 	Rss,
 	Menu,
 	LayoutTemplate,
@@ -66,8 +65,7 @@ const navSections: { title?: string; items: NavItem[] }[] = [
 		title: 'Вітрина й канали',
 		items: [
 			{ label: 'Вітрина', href: UI_URLS.ADMIN.STOREFRONT, icon: LayoutTemplate },
-			{ label: 'Google Feed', href: UI_URLS.ADMIN.FEED, icon: Rss },
-			{ label: 'Реклама товарів', href: UI_URLS.ADMIN.ADS, icon: Megaphone }
+			{ label: 'Google Feed', href: UI_URLS.ADMIN.FEED, icon: Rss }
 		]
 	}
 ]

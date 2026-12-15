@@ -48,7 +48,7 @@ export const UI_URLS = {
 		LANDINGS: '/admin/landings',
 		STOREFRONT: '/admin/storefront',
 		FEED: '/admin/feed',
-		ADS: '/admin/ads',
+		ADS: '/admin?view=ad-products',
 		VENDORS: '/admin/vendors',
 		USERS: '/admin/users',
 		PRODUCTS: '/admin/products',
