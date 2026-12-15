@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { Button } from '@/common/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
+import { Switch } from '@/common/components/ui/switch'
 import { formatUah } from '@/common/utils'
 import { cn } from '@/common/utils/shad-cn.utils'
 import { KpiTile } from '../_components/KpiTile'
@@ -42,10 +43,24 @@ const dayTime = (iso: string) =>
 		minute: '2-digit'
 	}).format(new Date(iso))
 
-const journalText = (entry: AdsJournalEntry) =>
-	entry.action === 'snooze'
-		? `${entry.name} — залишено в рекламі без нагадувань`
-		: `${entry.name} → ${ADS_MODE_LABELS[entry.to ?? 'auto']}`
+const journalText = (entry: AdsJournalEntry) => {
+	if (entry.action === 'snooze') return `${entry.name} — залишено в рекламі без нагадувань`
+	if (entry.action === 'auto_off')
+		return `${entry.name} — знято з реклами${entry.reason ? ` (${entry.reason})` : ''}`
+	return `${entry.name} → ${ADS_MODE_LABELS[entry.to ?? 'auto']}`
+}
+
+/** Who acted — the owner must tell their own decisions from the autopilot's at a glance. */
+const ActorBadge = ({ actor }: { actor: AdsJournalEntry['actor'] }) => (
+	<span
+		className={cn(
+			'shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold',
+			actor === 'auto' ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-50 text-emerald-800'
+		)}
+	>
+		{actor === 'auto' ? 'Автоматика' : 'Ви'}
+	</span>
+)
 
 const Proposals = ({
 	rows,
@@ -69,8 +84,10 @@ const Proposals = ({
 				Пропозиції · {rows.length}
 			</h3>
 			<p className='text-sm text-gray-600'>
-				Товари, які з&apos;їдають бюджет і не окупаються. Нічого не вимкнеться, поки ви не
-				натиснете.
+				Товари, які з&apos;їдають бюджет і не окупаються.{' '}
+				{rules.autopilot
+					? `Автопілот зніме їх сам, не більше ${rules.max_off_per_day} на добу. «Залишити» — щоб не чіпав.`
+					: 'Нічого не вимкнеться, поки ви не натиснете.'}
 			</p>
 		</div>
 		{rows.length === 0 ? (
@@ -121,12 +138,16 @@ const RulesForm = ({
 	const [draft, setDraft] = useState({
 		min_clicks: String(rules.min_clicks),
 		min_roas_percent: String(rules.min_roas_percent),
-		snooze_days: String(rules.snooze_days)
+		snooze_days: String(rules.snooze_days),
+		retry_days: String(rules.retry_days),
+		max_off_per_day: String(rules.max_off_per_day)
 	})
-	const fields: { key: keyof AdsRules; label: string; unit: string }[] = [
+	const fields: { key: keyof typeof draft; label: string; unit: string }[] = [
 		{ key: 'min_clicks', label: 'Кліків за 28 днів не менше', unit: 'кліків' },
 		{ key: 'min_roas_percent', label: 'Окупність нижче', unit: '%' },
-		{ key: 'snooze_days', label: '«Залишити» діє', unit: 'днів' }
+		{ key: 'snooze_days', label: '«Залишити» діє', unit: 'днів' },
+		{ key: 'retry_days', label: 'Автопілот знімає з реклами на', unit: 'днів' },
+		{ key: 'max_off_per_day', label: 'Автопілот вимикає за добу не більше', unit: 'шт.' }
 	]
 
 	const submit = (event: React.FormEvent) => {
@@ -134,13 +155,15 @@ const RulesForm = ({
 		const parsed = adsRulesFormSchema.safeParse({
 			min_clicks: Number(draft.min_clicks),
 			min_roas_percent: Number(draft.min_roas_percent),
-			snooze_days: Number(draft.snooze_days)
+			snooze_days: Number(draft.snooze_days),
+			retry_days: Number(draft.retry_days),
+			max_off_per_day: Number(draft.max_off_per_day)
 		})
 		if (!parsed.success) {
 			toast.error('Перевірте правила: потрібні цілі числа, кліки й дні — від 1')
 			return
 		}
-		onSave(parsed.data)
+		onSave({ ...parsed.data, autopilot: rules.autopilot })
 	}
 
 	return (
@@ -178,6 +201,7 @@ const FILTERS: { key: AdsFilter; label: string }[] = [
 	{ key: 'all', label: 'Усі' },
 	{ key: 'proposals', label: 'Пропозиції' },
 	{ key: 'auto', label: 'Авто' },
+	{ key: 'auto_off', label: 'Вимкнено автопілотом' },
 	{ key: 'always', label: 'Завжди' },
 	{ key: 'off', label: 'Не рекламувати' }
 ]
@@ -261,7 +285,9 @@ const ProductsTable = ({
 													'mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium',
 													row.proposal
 														? 'bg-amber-100 text-amber-800'
-														: 'bg-gray-100 text-gray-600'
+														: row.auto_off_until
+															? 'bg-indigo-100 text-indigo-800'
+															: 'bg-gray-100 text-gray-600'
 												)}
 											>
 												{note}
@@ -314,9 +340,11 @@ const ProductsTable = ({
 										</select>
 									</td>
 									<td className='px-3 py-2 text-gray-600'>
-										{row.mode === 'auto'
-											? 'Правила стежать'
-											: `Ви${row.decided_at ? ` · ${shortDay(row.decided_at)}` : ''}`}
+										{row.auto_off_until
+											? `Автоматика · до ${shortDay(row.auto_off_until)}`
+											: row.mode === 'auto'
+												? 'Правила стежать'
+												: `Ви${row.decided_at ? ` · ${shortDay(row.decided_at)}` : ''}`}
 									</td>
 								</tr>
 							)
@@ -371,8 +399,14 @@ export const Ads = () => {
 	})
 	const saveRules = useMutation({
 		mutationFn: adsApi.updateRules,
-		onSuccess: () => {
-			toast.success('Правила збережено')
+		onSuccess: (_, rules) => {
+			toast.success(
+				rules.autopilot === data?.rules.autopilot
+					? 'Правила збережено'
+					: rules.autopilot
+						? 'Автопілот увімкнено'
+						: 'Автопілот вимкнено'
+			)
 			return refresh()
 		}
 	})
@@ -384,6 +418,20 @@ export const Ads = () => {
 		}
 	})
 	const busy = setMode.isPending || snooze.isPending || revert.isPending
+
+	/** Switching it on hands a decision over, so it is confirmed; switching off never is. */
+	const toggleAutopilot = (next: boolean) => {
+		if (!data) return
+		const { rules } = data
+		if (
+			next &&
+			!window.confirm(
+				`Увімкнути автопілот? Товари в режимі «Авто» з ${rules.min_clicks}+ кліками й окупністю нижче ${rules.min_roas_percent} % зніматимуться з реклами на ${rules.retry_days} днів, не більше ${rules.max_off_per_day} на добу. Кожну зміну можна відкотити в журналі.`
+			)
+		)
+			return
+		saveRules.mutate({ ...rules, autopilot: next })
+	}
 
 	return (
 		<div className='space-y-6'>
@@ -401,10 +449,26 @@ export const Ads = () => {
 								</p>
 							)}
 						</div>
-						<p className='rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm'>
-							<span className='font-medium'>Режим радника.</span> Система лише радить,
-							вирішуєте ви.
-						</p>
+						{data && (
+							<div className='flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3'>
+								<Switch
+									id='ads-autopilot'
+									checked={data.rules.autopilot}
+									disabled={saveRules.isPending}
+									onCheckedChange={toggleAutopilot}
+								/>
+								<label htmlFor='ads-autopilot' className='cursor-pointer'>
+									<span className='block text-sm font-semibold'>
+										Автопілот {data.rules.autopilot ? 'увімкнено' : 'вимкнено'}
+									</span>
+									<span className='block text-sm text-gray-500'>
+										{data.rules.autopilot
+											? 'Автоматика сама знімає збиткові товари з реклами'
+											: 'Автоматика лише радить, вирішуєте ви'}
+									</span>
+								</label>
+							</div>
+						)}
 					</div>
 				</CardHeader>
 				<CardContent className='space-y-6 pt-5'>
@@ -450,9 +514,9 @@ export const Ads = () => {
 									hint={`поріг у правилах — ${percent(data.rules.min_roas_percent)}`}
 								/>
 								<KpiTile
-									value={`${data.totals.total - data.totals.off} з ${data.totals.total}`}
+									value={`${data.totals.total - data.totals.off - data.totals.auto_off} з ${data.totals.total}`}
 									label='товарів рекламується'
-									hint={`вимкнено вами: ${data.totals.off}`}
+									hint={`вимкнено: вами ${data.totals.off}, автопілотом ${data.totals.auto_off}`}
 								/>
 							</div>
 							<Proposals
@@ -491,7 +555,8 @@ export const Ads = () => {
 									</h3>
 									{data.journal.length === 0 ? (
 										<p className='text-sm text-gray-500'>
-											Змін ще не було. Тут з&apos;явиться кожне ваше рішення.
+											Змін ще не було. Тут з&apos;явиться кожне ваше рішення й
+											кожна дія автопілота.
 										</p>
 									) : (
 										<ul className='divide-y divide-gray-100'>
@@ -503,6 +568,7 @@ export const Ads = () => {
 													<span className='w-24 shrink-0 text-gray-500 tabular-nums'>
 														{dayTime(entry.created_at)}
 													</span>
+													<ActorBadge actor={entry.actor} />
 													<span
 														className={cn(
 															'min-w-0 flex-1',

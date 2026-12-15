@@ -15,7 +15,11 @@ export const ADS_MODE_LABELS: Record<AdsMode, string> = {
 export const adsRulesSchema = z.object({
 	min_clicks: z.number(),
 	min_roas_percent: z.number(),
-	snooze_days: z.number()
+	snooze_days: z.number(),
+	/** Off: the rules only propose. On: the backend switches `auto` SKUs off by itself. */
+	autopilot: z.boolean(),
+	retry_days: z.number(),
+	max_off_per_day: z.number()
 })
 export type AdsRules = z.infer<typeof adsRulesSchema>
 
@@ -32,6 +36,8 @@ export const adsRowSchema = z.object({
 	mode: adsModeSchema,
 	decided_at: z.string().nullable(),
 	snoozed_until: z.string().nullable(),
+	/** The autopilot holds this `auto` SKU out of paid ads until then. */
+	auto_off_until: z.string().nullable(),
 	/** The rules advise switching this SKU off. Never true for a pinned or snoozed SKU. */
 	proposal: z.boolean()
 })
@@ -41,7 +47,10 @@ export const adsJournalEntrySchema = z.object({
 	id: z.string(),
 	sku: z.string(),
 	name: z.string(),
-	action: z.enum(['mode', 'snooze']),
+	action: z.enum(['mode', 'snooze', 'auto_off']),
+	actor: z.enum(['owner', 'auto']),
+	/** For `auto_off`: the figures the autopilot acted on. */
+	reason: z.string().nullable(),
 	from: adsModeSchema.nullable(),
 	to: adsModeSchema.nullable(),
 	created_at: z.string(),
@@ -62,7 +71,8 @@ export const adsOverviewSchema = z.object({
 		conversions: z.number(),
 		roas_percent: z.number().nullable(),
 		total: z.number(),
-		off: z.number()
+		off: z.number(),
+		auto_off: z.number()
 	}),
 	rows: z.array(adsRowSchema),
 	journal: z.array(adsJournalEntrySchema)
@@ -73,15 +83,24 @@ export type AdsOverview = z.infer<typeof adsOverviewSchema>
 export const adsRulesFormSchema = z.object({
 	min_clicks: z.number().int().min(1).max(100000),
 	min_roas_percent: z.number().int().min(0).max(100000),
-	snooze_days: z.number().int().min(1).max(365)
+	snooze_days: z.number().int().min(1).max(365),
+	retry_days: z.number().int().min(1).max(365),
+	max_off_per_day: z.number().int().min(1).max(50)
 })
 
-export type AdsFilter = 'all' | 'proposals' | AdsMode
+export type AdsFilter = 'all' | 'proposals' | 'auto_off' | AdsMode
 
 export const filterRows = (rows: AdsRow[], filter: AdsFilter, query: string): AdsRow[] => {
 	const needle = query.trim().toLowerCase()
 	return rows.filter(row => {
-		if (filter === 'proposals' ? !row.proposal : filter !== 'all' && row.mode !== filter)
+		if (filter === 'proposals' && !row.proposal) return false
+		if (filter === 'auto_off' && !row.auto_off_until) return false
+		if (
+			filter !== 'all' &&
+			filter !== 'proposals' &&
+			filter !== 'auto_off' &&
+			row.mode !== filter
+		)
 			return false
 		return (
 			!needle ||
@@ -95,6 +114,7 @@ export const filterRows = (rows: AdsRow[], filter: AdsFilter, query: string): Ad
 export const rowNote = (row: AdsRow, rules: AdsRules): string | null => {
 	if (row.proposal) return 'Радить вимкнути'
 	if (row.mode !== 'auto') return null
+	if (row.auto_off_until) return 'Вимкнено автопілотом'
 	if (row.snoozed_until) return 'Залишено, без нагадувань'
 	const weak = row.cost > 0 && (row.roas_percent ?? 0) < rules.min_roas_percent
 	if (weak && row.clicks < rules.min_clicks)

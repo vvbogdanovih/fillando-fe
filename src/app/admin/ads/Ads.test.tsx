@@ -36,6 +36,7 @@ const row = (over: Partial<AdsRow> = {}): AdsRow => ({
 	mode: 'auto',
 	decided_at: null,
 	snoozed_until: null,
+	auto_off_until: null,
 	proposal: false,
 	...over
 })
@@ -49,7 +50,14 @@ const blanket = row({
 	roas_percent: 343,
 	proposal: true
 })
-const rules = { min_clicks: 80, min_roas_percent: 500, snooze_days: 30 }
+const rules = {
+	min_clicks: 80,
+	min_roas_percent: 500,
+	snooze_days: 30,
+	autopilot: false,
+	retry_days: 30,
+	max_off_per_day: 3
+}
 
 const overview = (over: Partial<AdsOverview> = {}): AdsOverview => ({
 	period: { from: '2026-11-17', to: '2026-12-14' },
@@ -63,7 +71,8 @@ const overview = (over: Partial<AdsOverview> = {}): AdsOverview => ({
 		conversions: 124,
 		roas_percent: 1027,
 		total: 2,
-		off: 0
+		off: 0,
+		auto_off: 0
 	},
 	rows: [row(), blanket],
 	journal: [
@@ -72,6 +81,8 @@ const overview = (over: Partial<AdsOverview> = {}): AdsOverview => ({
 			sku: 'FL-000351',
 			name: 'Кухонна мийка',
 			action: 'mode',
+			actor: 'owner',
+			reason: null,
 			from: 'auto',
 			to: 'off',
 			created_at: '2026-12-10T09:00:00.000Z',
@@ -151,6 +162,61 @@ describe('Ads', () => {
 		})
 		fireEvent.click(screen.getByRole('button', { name: 'Зберегти правила' }))
 		await waitFor(() => expect(updateRules).toHaveBeenCalledWith({ ...rules, min_clicks: 120 }))
+	})
+
+	it('asks before the autopilot is switched on and not when it is switched off', async () => {
+		getOverview.mockResolvedValue(overview())
+		const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+		const { unmount } = renderAds()
+
+		fireEvent.click(await screen.findByRole('switch'))
+		expect(confirm).toHaveBeenCalledTimes(1)
+		expect(updateRules).not.toHaveBeenCalled()
+
+		confirm.mockReturnValue(true)
+		fireEvent.click(screen.getByRole('switch'))
+		await waitFor(() => expect(updateRules).toHaveBeenCalledWith({ ...rules, autopilot: true }))
+		unmount()
+
+		vi.clearAllMocks()
+		getOverview.mockResolvedValue(overview({ rules: { ...rules, autopilot: true } }))
+		renderAds()
+		fireEvent.click(await screen.findByRole('switch'))
+		await waitFor(() =>
+			expect(updateRules).toHaveBeenCalledWith({ ...rules, autopilot: false })
+		)
+		expect(confirm).not.toHaveBeenCalled()
+	})
+
+	it('marks what the autopilot did, in the row and in the journal', async () => {
+		getOverview.mockResolvedValue(
+			overview({
+				rows: [
+					row(),
+					{ ...blanket, proposal: false, auto_off_until: '2027-01-14T10:00:00.000Z' }
+				],
+				journal: [
+					{
+						id: 'j2',
+						sku: 'FL-000335',
+						name: 'Електроковдра Warm Home',
+						action: 'auto_off',
+						actor: 'auto',
+						reason: '218 кліків, витрачено 1714 ₴, окупність 343 %',
+						from: null,
+						to: null,
+						created_at: '2026-12-15T06:35:00.000Z',
+						reverted_at: null
+					}
+				]
+			})
+		)
+		renderAds()
+
+		expect(await screen.findByText('Вимкнено автопілотом')).toBeTruthy()
+		expect(screen.getByText(/Автоматика · до 14\.01/)).toBeTruthy()
+		expect(screen.getByText('Автоматика')).toBeTruthy()
+		expect(screen.getByText(/знято з реклами \(218 кліків/)).toBeTruthy()
 	})
 })
 
