@@ -26,7 +26,7 @@ import {
 } from './ads.schema'
 
 const QUERY_KEY = ['admin', 'ads'] as const
-/** The catalogue runs to hundreds of SKUs; the table shows the costliest first and grows on demand. */
+/** The catalogue runs to hundreds of SKUs; the table shows the costliest first, a page at a time. */
 const PAGE_SIZE = 50
 const MODES: AdsMode[] = ['auto', 'always', 'off']
 
@@ -197,6 +197,14 @@ const RulesForm = ({
 	)
 }
 
+/** First, last and two either side of the current page; `null` marks a gap. */
+const pageList = (page: number, totalPages: number): (number | null)[] => {
+	const shown = Array.from({ length: totalPages }, (_, i) => i + 1).filter(
+		p => p === 1 || p === totalPages || Math.abs(p - page) <= 2
+	)
+	return shown.flatMap((p, i) => (i > 0 && p - shown[i - 1] > 1 ? [null, p] : [p]))
+}
+
 const FILTERS: { key: AdsFilter; label: string }[] = [
 	{ key: 'all', label: 'Усі' },
 	{ key: 'proposals', label: 'Пропозиції' },
@@ -217,8 +225,12 @@ const ProductsTable = ({
 }) => {
 	const [filter, setFilter] = useState<AdsFilter>('all')
 	const [query, setQuery] = useState('')
-	const [limit, setLimit] = useState(PAGE_SIZE)
+	const [pageState, setPage] = useState(1)
 	const rows = useMemo(() => filterRows(data.rows, filter, query), [data.rows, filter, query])
+	const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+	// A mode change can move a row out of the current filter and shorten the list under us.
+	const page = Math.min(pageState, totalPages)
+	const start = (page - 1) * PAGE_SIZE
 	const countOf = (key: AdsFilter) => filterRows(data.rows, key, '').length
 
 	return (
@@ -236,7 +248,7 @@ const ProductsTable = ({
 							aria-pressed={filter === item.key}
 							onClick={() => {
 								setFilter(item.key)
-								setLimit(PAGE_SIZE)
+								setPage(1)
 							}}
 						>
 							{item.label} · {countOf(item.key)}
@@ -249,7 +261,7 @@ const ProductsTable = ({
 						value={query}
 						onChange={event => {
 							setQuery(event.target.value)
-							setLimit(PAGE_SIZE)
+							setPage(1)
 						}}
 					/>
 				</div>
@@ -269,7 +281,7 @@ const ProductsTable = ({
 						</tr>
 					</thead>
 					<tbody className='divide-y divide-gray-100'>
-						{rows.slice(0, limit).map(row => {
+						{rows.slice(start, start + PAGE_SIZE).map(row => {
 							const note = rowNote(row, data.rules)
 							const below =
 								row.roas_percent !== null &&
@@ -361,13 +373,50 @@ const ProductsTable = ({
 			</div>
 			<div className='flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500'>
 				<p>
-					Показано {Math.min(limit, rows.length)} з {rows.length}, спершу найдорожчі в
-					рекламі. Окупність = продажі ÷ витрати.
+					{rows.length === 0
+						? 'Показано 0 з 0'
+						: `Показано ${start + 1}–${Math.min(start + PAGE_SIZE, rows.length)} з ${rows.length}`}
+					, спершу найдорожчі в рекламі. Окупність = продажі ÷ витрати.
 				</p>
-				{rows.length > limit && (
-					<Button variant='outline' size='sm' onClick={() => setLimit(limit + PAGE_SIZE)}>
-						Показати ще
-					</Button>
+				{totalPages > 1 && (
+					<nav aria-label='Сторінки таблиці товарів' className='flex items-center gap-1'>
+						<Button
+							variant='outline'
+							size='sm'
+							aria-label='Попередня сторінка'
+							disabled={page === 1}
+							onClick={() => setPage(page - 1)}
+						>
+							←
+						</Button>
+						{pageList(page, totalPages).map((item, index) =>
+							item === null ? (
+								<span key={`gap-${index}`} className='px-1 text-gray-400'>
+									…
+								</span>
+							) : (
+								<Button
+									key={item}
+									size='sm'
+									variant={item === page ? 'default' : 'outline'}
+									aria-current={item === page ? 'page' : undefined}
+									aria-label={`Сторінка ${item}`}
+									onClick={() => setPage(item)}
+								>
+									{item}
+								</Button>
+							)
+						)}
+						<Button
+							variant='outline'
+							size='sm'
+							aria-label='Наступна сторінка'
+							disabled={page === totalPages}
+							onClick={() => setPage(page + 1)}
+						>
+							→
+						</Button>
+					</nav>
 				)}
 			</div>
 		</section>

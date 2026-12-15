@@ -188,6 +188,31 @@ describe('Ads', () => {
 		expect(confirm).not.toHaveBeenCalled()
 	})
 
+	it('pages the table by 50 and goes back to page 1 when the filter changes', async () => {
+		const many = Array.from({ length: 120 }, (_, i) =>
+			row({ sku: `FL-${String(i + 1).padStart(6, '0')}`, name: `Товар ${i + 1}` })
+		)
+		getOverview.mockResolvedValue(overview({ rows: many }))
+		renderAds()
+
+		expect(await screen.findByText('Товар 50')).toBeTruthy()
+		expect(screen.queryByText('Товар 51')).toBeNull()
+		expect(screen.getByText(/Показано 1–50 з 120/)).toBeTruthy()
+
+		fireEvent.click(screen.getByRole('button', { name: 'Сторінка 3' }))
+		expect(screen.getByText('Товар 120')).toBeTruthy()
+		expect(screen.queryByText('Товар 50')).toBeNull()
+		expect(screen.getByText(/Показано 101–120 з 120/)).toBeTruthy()
+		expect(screen.getByRole('button', { name: 'Наступна сторінка' })).toHaveProperty(
+			'disabled',
+			true
+		)
+
+		fireEvent.change(screen.getByLabelText('Пошук товару'), { target: { value: 'Товар 1' } })
+		expect(screen.getByText('Товар 1')).toBeTruthy()
+		expect(screen.getByText(/Показано 1–32 з 32/)).toBeTruthy()
+	})
+
 	it('marks what the autopilot did, in the row and in the journal', async () => {
 		getOverview.mockResolvedValue(
 			overview({
