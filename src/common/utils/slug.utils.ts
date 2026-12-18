@@ -53,7 +53,7 @@ const CYRILLIC_MAP: Record<string, string> = {
  * edit form rely on.
  *
  * Change this table together with its spec (`slug.utils.test.ts` pins the five pairs), the
- * table in `CLAUDE.md`, the backend table, and
+ * table in `docs/attribute-keys.md`, the backend table, and
  * `fillando-be/scripts/migrations/normalize-attr-keys.js`.
  */
 export const ATTR_KEY_OVERRIDES: Readonly<Record<string, string>> = {

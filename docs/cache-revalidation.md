@@ -21,7 +21,10 @@ admin saves a landing                          (or the backend saves a product /
     revalidatePath('/sitemap.xml')              the sitemap route path
 ```
 
-The caller names a **resource**, never a tag, a path or a slug. `INVALIDATIONS` in
+Callers: the admin for landings (in development — see below), and the backend's
+`StorefrontRevalidationService` for all three resources.
+
+The caller names a **resource** from a closed enum, never a tag, a path or a slug. `INVALIDATIONS` in
 `src/app/api/revalidate/route.ts` is the entire capability, so nothing a request contains can
 widen the blast radius — in particular `revalidatePath('/', 'layout')` is unreachable from
 outside.
@@ -134,7 +137,9 @@ match and the tagged page stays stale for the full hour. The two `/products/cata
 easy to dismiss and should not be: `[category]/page.tsx` emits
 `category_id=…&limit=8&sort=newest` for `/filament?limit=8&sort=newest`, byte-identical to what
 `Home.tsx` builds, and a landing pinning the only filter in the query string produces the same
-string as the bare category page with that filter. Do not "improve" one member of a group.
+string as the bare category page with that filter. Do not "improve" one member of a group. The
+untagged twins of the tagged catalogue and category reads — the menu helper, the home page, the
+landing route, `/search` — are the exact shape that silently disables a purge.
 
 > The three cross-file members — `[category]/[landing]/page.tsx`, `Home.tsx` and
 > `getCategoryNavLinks` in `common/utils/navigation.utils.ts` — are the open half of this change

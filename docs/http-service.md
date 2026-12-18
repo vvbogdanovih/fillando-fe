@@ -83,6 +83,11 @@ Endpoints that return a binary body (PDF price list, order report, invoice) **mu
 `httpService`. Every `httpService` verb pipes the response through `handleAxiosResponse`, which runs
 Zod `parseAsync` over the body — that destroys a blob.
 
+Example: the admin's wholesale price list — `productsApi.downloadPriceList` calls the admin-only
+`POST /products/price-list/pdf`, which returns a PDF **blob** (a stock extract, one table per
+category with its characteristic columns; the payload is the categories, «Тільки в наявності» and
+the orientation, landscape by default — no discounts, owner 2026-11-06).
+
 Use bare `axios` with the base URL and credentials supplied explicitly:
 
 ```ts

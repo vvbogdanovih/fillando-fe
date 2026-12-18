@@ -1,6 +1,10 @@
 # General catalogue transition (Plan-0010)
 
-Implemented locally, not yet released. The product title is the product name as written plus
+**Status (2026-12-18): live on production.** Catalogue v2 has been released, and categories are
+created through the typed API on prod. The «local stand» / «local» labels in the dated section
+headings below record where each piece was first built and checked, not where it runs now.
+
+The product title is the product name as written plus
 the variant value — no filament/diameter suffix and no category name (owner, 2026-11-05).
 
 **The category is navigation, its Google category and its list of characteristics — nothing that belongs
@@ -35,8 +39,124 @@ catalogue filters them by, colour included — and every row's `values`. `priceS
 its own table (Фото, Назва, its columns, Артикул, Вартість, Кількість, Синхронізовано); a phone
 card lists the values as «label: value». «Варіант» (`variant_label ?? color`) stays only where
 the category asks for it (`variant_column`: a v1 category, an axis that is not a filter) and for
-an older backend without categories. `material` is deprecated and never shown.
+an older backend without categories. `material` is deprecated and never shown, and no column
+list is hard-coded: a new category brings its own. `OrderLinePicker` (the admin order editor,
+[admin-orders.md](./admin-orders.md#editing-the-lines-редагування-замовлення)) reads the same
+endpoint for its search and relies only on `name`, `color`, `article`, price and stock.
 
+## Current rules at a glance
+
+The summary that used to live in `CLAUDE.md` (moved here 2026-12-18). The dated sections below
+are the history and the details.
+
+### Typed catalogue (TD-0013, Plan-0010)
+
+- **A group lists every product of its branch** (owner, 2026-12-13, reversing P20 for groups):
+  `TypedRoute` → `resolveGroup` → `loadTypedListing(group, …, productCategoryIds)` →
+  `TypedCatalogPage` with `scope.tiles` — its sub-categories as one compact band above the grid
+  (`catalog/components/SubcategoryTiles`: small photo, name, count; a sideways row on a phone,
+  wrapping from `md`), its product categories' landings as «Популярні добірки», then the grid with
+  the listing's SEO matrix (`typedListingDecision`, not `hubDecision`). The sidebar of a group
+  starts with «Категорія» (`facets.categories`, re-ordered to the tree's order by
+  `scope.categoryOrder`, hidden below two rows — so never on a product category); every listing
+  offers «Акції» (`on_sale=1`, «Товари зі знижкою», counted by the backend's `facets.on_sale`,
+  hidden while it is 0 and off) after availability. A group has no characteristics of its own
+  (children differ) and no strips (`loadHub(…, { strips: false })`).
+- **`/catalog` alone is the hub** (`catalog/CatalogHub`, Plan-0010 P20, owner 2026-11-03) —
+  navigation, never a product grid, in one column the width of the page (owner 2026-11-14; the
+  left column that repeated the tiles is gone — do not bring it back): «Прайс-лист» and «Опт»
+  beside the H1, entry tiles that stretch (one is a row, two share it, more make a grid; a tile
+  sizes itself with `@container`; a group's tile names its first sub-categories in one muted line,
+  `tileChildren` — a product category's landings are never sub-categories, owner 2026-11-10),
+  «Популярні добірки» (the landings as pills with a count — `PopularLandings`, shared with a
+  category's «Популярні види»: every landing visible, no dot, no «Ще N»), «Новинки», «Акції»
+  (`filters.on_sale`; after «Новинки», owner 2026-11-11) and, on `/catalog`, the «Вітрина»
+  collections; every heading of the hub, the H1 included, is `font-display`; the bare address is
+  self-canonical, `?page=N` one 308 to it with attribution kept, any listing parameter a 404
+  (`hubDecision`).
+- **A strip card is a product, not a SKU** (owner 2026-11-14): strips read
+  `GET /products/catalog/v2/strip` (one card per product — its first SKU plus `group`: name, count,
+  in stock, price range, colours) and render `_home/StripProductCard` — swatches, «N кольорів»,
+  «від N ₴», «Обрати колір»; one SKU keeps its price and «В кошик», its colour on its own line;
+  «від» is the lowest price in stock, a sold-out colour is a faded swatch and the count line adds
+  «· N у наявності» when only some SKUs are (never promise what cannot be bought); SKUs that are
+  not colours are «N варіантів» / «Обрати варіант» — never decline a characteristic's own name,
+  and nothing here knows a category; a strip of one or two products is row-wide cards
+  (`WIDE_CARDS_MAX`), on the home page too. The catalogue grid and the search keep
+  `CatalogProductCard` (one per SKU); both cards add to the cart through `useCardCart`. Strips
+  share one address author with the home page (`common/utils/catalog-strips.server.ts`,
+  `stripUrl` — same string, same Data Cache entry); a backend without the endpoint answers 404,
+  which is no strip.
+- **v2 product categories** render `catalog/TypedCatalogPage` over `GET /products/catalog/v2`; the
+  URL is the state (`catalog/typed-filters.ts`, repeated `f.<key>` values, never comma-split) and
+  `typed-indexing.ts` applies the SEO matrix (404 / redirect / noindex / canonical).
+- **An unknown parameter is a 404**, so what ad platforms append by themselves has to be in the
+  one `TRACKING` list of `typed-filters.ts` (hub and listings): Google Ads adds `gad_source` /
+  `gad_campaignid` beside `gclid`, and without them every ad click on a listing was a 404 (audit
+  2026-11-14) — a new advertising channel means checking its click parameters against that list.
+- Colour is `color=<family>` (only with a colour-semantic axis); a v2 landing pins its
+  `filters_v2` (pinned keys are not visitor-parseable); an exact landing match and the legacy v1
+  query format each redirect once. v1 categories keep `CatalogPage` and the rules of
+  [storefront-catalog.md](./storefront-catalog.md). The backend keeps zero-count values in typed
+  facets while filters narrow the listing (muted rows, no jumping), and `/catalog` is in the
+  sitemap while any category is.
+- **The new admin is the only catalogue writer** (since the migration; categories are created
+  through the typed API on production): a published v2 category edits its name, image, order and
+  characteristics there (the editor locks only what the exact per-key usage makes the server
+  refuse), moves only under a published group or to the root (`allowedParents(…, { publicOnly })`),
+  and a product category becomes a group only through a checked distribution plan
+  (`CategoryConversionPanel`); and `colorsApi` switches the colour dictionary to the
+  journal-backed endpoints whenever `legacy_writes_enabled` is false — decided per write, never
+  cached.
+- **A variation is built only on a required list, number, yes/no or colour** (`isAxisCandidate`,
+  the backend's twin, owner 2026-11-06); the colour is always the SKU's dictionary colour, never a
+  product field, and its filter switches itself on — the editors lock what the server would
+  refuse.
+
+### Home page and header (TD-0015)
+
+Details: [«Home page and header»](#home-page-and-header-td-0015-2026-11-09-local-stand) below.
+
+- **The home page carries no product or category knowledge in code:** its menu is the hub's
+  «Акції» (only while something is on sale) and «Новинки» as `/catalog#…` anchors
+  (`HUB_SECTIONS`), the tree's first roots with their admin photos — ten rows with «Акції» and
+  «Новинки» (`MENU_ROWS`, `menuRoots`), so the menu and the banner beside it keep one height
+  however many roots there are, «Усі товари» and «Прайс-лист»; every word of the strip, banner
+  (its title is the page's only H1), side card and band comes from «Вітрина»
+  (`storefront_settings`; default copy from the backend until saved).
+- **Without the settings** — a backend without the endpoint or an answer of an unknown shape — it
+  falls back to `OFFLINE_BANNER`; an outage of that read fails the render instead
+  (`readStorefrontSettings`, audit 2026-11-14), so the prerendered page is never cached for an
+  hour without its copy and shelves — the layout and the hub keep the caught
+  `loadStorefrontSettings`.
+- **The «Аврора» canvas is decoration only** — server text above it, idle start, paused off
+  screen, still under reduced motion, a CSS gradient without WebGL.
+- **Below the first row** (owner, 2026-11-14, by the mock): «Новинки» in one row (`RailScroller` —
+  an arrow with nowhere to go is hidden, never unmounted), the band — dark, in the manner of the
+  side card — and every collection as a **shelf** (`_home/CollectionShelf`): a dark cover (the
+  photo and the count of what the collection points at — its landing, else its category,
+  `shelfCover` in `Home.tsx`; a list picked by hand has a plain cover that leads to the catalogue)
+  and the cards beside it — five from `xl`, four below, on a phone a compact cover row over two
+  columns.
+- **No product twice on the page** (`dedupeShelves`): a shelf skips what «Новинки» or a shelf
+  above already shows — which is why the home page reads `SHELF_FETCH` (24) per collection, not
+  the strip's eight — except a list the admin picked by hand, shown as picked.
+- **A picked list is a row that scrolls, with every product of it** (owner, 2026-11-15): it has no
+  page behind its cover, so `CollectionShelf` with `rail` puts all its cards (up to 24, never cut
+  to five) into `RailScroller` beside the cover — five cards wide from `xl`, four below, a swipe
+  row under the cover on a phone; the shelves of categories and landings keep their five / four
+  and «Дивитися всі». The hub keeps its plain strips.
+- **The band and the covers carry a live background** (`_home/CardAurora` over
+  `aurora-cards.ts`, owner 2026-11-14): the banner's own «Аврора» field (`AURORA_FIELD`), but one
+  WebGL context for every card — the field is drawn once a frame and each card paints its own cut
+  on a 2D canvas; never mount `AuroraBackground` per card (a context each, and browsers drop
+  contexts past a handful). Created when the first card comes on screen, paused off screen and in
+  a hidden tab, one still frame under reduced motion, the CSS gradient without WebGL — so the card
+  must stay `relative isolate overflow-hidden` with its gradient.
+- **Give a dark block its colour and its gradient as two classes** (`bg-[#0b1220] bg-[image:…]`):
+  a colour inside one `bg-[radial-gradient(…),#…]` makes the whole declaration invalid and white
+  text lands on the light page.
+- The header's «Кошик» keeps `aria-label='Кошик'` (release E2E finds it `exact`).
 
 ## Variation rules in the admin (owner, 2026-11-06)
 
@@ -417,7 +537,8 @@ A draft category keeps the previous behaviour; requests from it omit `status`.
   `PriceListModal` with categories from `GET /categories` — the visible product categories; since D06.2 (30.10) from `GET /categories/options`, all pages).
   Since 2026-11-06 the PDF is a stock extract — one table per category with its characteristic
   columns, quantity and price; the discount percents are gone from the dialog (the owner agrees
-  wholesale terms with the buyer) and it defaults to landscape, which the columns need.
+  wholesale terms with the buyer) and it defaults to landscape, which the columns need. The dialog
+  sends the categories, «Тільки в наявності» and the orientation.
 - **Prom sync «Відкладено».** `deferred` (default 0 for an older backend) counts variants the
   sync held back while a catalogue operation ran; shown only when non-zero.
 - **`/catalog` in the sitemap** while the export lists any category (`buildSitemapEntries`), as the
