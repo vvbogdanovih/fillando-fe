@@ -2,7 +2,14 @@
 
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CopyIcon, PencilIcon, Trash2Icon, PlusIcon, CheckCircle2Icon } from 'lucide-react'
+import {
+	CopyIcon,
+	PencilIcon,
+	SendIcon,
+	Trash2Icon,
+	PlusIcon,
+	CheckCircle2Icon
+} from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
@@ -15,22 +22,25 @@ function formatFullName(row: PaymentDetail) {
 	return [row.last_name, row.first_name, row.middle_name].filter(Boolean).join(' ')
 }
 
+type CopyTarget = 'plain' | 'telegram'
+
 /**
- * The text the owner pastes into Telegram. Backticks become monospace once the message is sent,
- * so the buyer copies the IBAN or the tax id with one tap.
+ * For Telegram the numbers go in backticks: they become monospace once the message is sent, so
+ * the buyer copies the IBAN or the tax id with one tap. Other apps would show the backticks.
  */
-function formatForCopy(row: PaymentDetail) {
+function formatForCopy(row: PaymentDetail, target: CopyTarget) {
+	const number = (value: string) => (target === 'telegram' ? `\`${value}\`` : value)
 	return [
 		`ФОП ${formatFullName(row)}`,
-		`IBAN \`${row.iban}\``,
-		`ІПН/ЄДРПОУ \`${row.edrpou}\``
+		`IBAN ${number(row.iban)}`,
+		`ІПН/ЄДРПОУ ${number(row.edrpou)}`
 	].join('\n')
 }
 
-async function copyDetails(row: PaymentDetail) {
+async function copyDetails(row: PaymentDetail, target: CopyTarget) {
 	try {
-		await navigator.clipboard.writeText(formatForCopy(row))
-		toast.success('Реквізити скопійовано')
+		await navigator.clipboard.writeText(formatForCopy(row, target))
+		toast.success(target === 'telegram' ? 'Скопійовано для Telegram' : 'Реквізити скопійовано')
 	} catch {
 		toast.error('Не вдалося скопіювати')
 	}
@@ -181,20 +191,33 @@ export const PaymentDetailsList = ({
 														<Button
 															size='icon-sm'
 															variant='ghost'
-															onClick={() => void copyDetails(row)}
+															onClick={() =>
+																void copyDetails(row, 'plain')
+															}
 															title='Скопіювати реквізити'
 															aria-label='Скопіювати реквізити'
 														>
 															<CopyIcon className='size-3.5' />
 														</Button>
 														<Button
-															size='sm'
-															variant='outline'
-															className='h-8'
+															size='icon-sm'
+															variant='ghost'
+															onClick={() =>
+																void copyDetails(row, 'telegram')
+															}
+															title='Скопіювати для Telegram'
+															aria-label='Скопіювати для Telegram'
+														>
+															<SendIcon className='size-3.5' />
+														</Button>
+														<Button
+															size='icon-sm'
+															variant='ghost'
 															onClick={() => onEdit(row)}
+															title='Редагувати'
+															aria-label='Редагувати'
 														>
 															<PencilIcon className='size-3.5' />
-															Ред.
 														</Button>
 														<Button
 															size='icon-sm'
