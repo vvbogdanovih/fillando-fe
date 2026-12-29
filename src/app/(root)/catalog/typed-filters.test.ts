@@ -286,7 +286,7 @@ describe('typedListingDecision (SEO matrix)', () => {
 	})
 })
 
-describe('landingRedirect — a narrowing exactly equal to a published landing', () => {
+describe('landingRedirect — an old v1 address equal to a published landing', () => {
 	it('keeps the page and the attribution of the address asked for', () => {
 		expect(landingRedirect('/filament', 'pla', 1, new URLSearchParams('f.polymer=PLA'))).toBe(
 			'/filament/pla'

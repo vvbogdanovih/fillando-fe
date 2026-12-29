@@ -95,8 +95,8 @@ are the history and the details.
   `gad_campaignid` beside `gclid`, and without them every ad click on a listing was a 404 (audit
   2026-11-14) — a new advertising channel means checking its click parameters against that list.
 - Colour is `color=<family>` (only with a colour-semantic axis); a v2 landing pins its
-  `filters_v2` (pinned keys are not visitor-parseable); an exact landing match and the legacy v1
-  query format each redirect once. v1 categories keep `CatalogPage` and the rules of
+  `filters_v2` (pinned keys are not visitor-parseable); an exact landing match renders in place with
+  the landing as its canonical, and the legacy v1 query format redirects once. v1 categories keep `CatalogPage` and the rules of
   [storefront-catalog.md](./storefront-catalog.md). The backend keeps zero-count values in typed
   facets while filters narrow the listing (muted rows, no jumping), and `/catalog` is in the
   sitemap while any category is.
@@ -505,7 +505,9 @@ On the stand filament is a v2 category (see the backend `scripts/catalog-v2-migr
   (`withPinned`). H1/title/description/intro/bottom/FAQ (+FAQPage markup) come from the
   landing. A product category page shows its landings as pills («Популярні види»).
 - **Exact landing match** — a narrowing exactly equal to a landing's pins (any order, no
-  sort/limit) is one permanent redirect to the landing, page kept (`sameFilters`).
+  sort/limit; `sameFilters`) **stays on the listing** and names the landing's same page as its
+  canonical, without `noindex` (`landingCanonical`; owner, 2026-12-29: a ticked filter threw the
+  visitor onto the landing, where the pinned filter cannot be removed or widened).
 - **Old v1 addresses** — `?polymer=PLA,PETG&color_family=black&price_min=100` on a migrated
   category is translated (`legacyListingQuery`) and redirected once, tracking parameters
   kept; when it equals a landing it goes straight there. Unknown input stays a 404.
@@ -1118,8 +1120,8 @@ byte for byte.
 - **Lazy menu branches** (the mobile menu; the desktop panel until 2026-12-07): `aria-controls` → the sub-list, `aria-busy` while
   loading, the loading line `role="status"`, the failure `role="alert"` with «Спробувати ще»; reopening a failed
   branch retries too, and the old error is no longer shown during the retry (`navigation-large.test.tsx`).
-- **Exact landing redirect keeps attribution and respects the page range.** A narrowing equal to a published
-  landing redirects with the page and the tracking parameters (`utm_*`, `gclid`, … — `landingRedirect`,
+- **Exact landing redirect keeps attribution and respects the page range** (since 2026-12-29 only for an old v1
+  address; a typed one renders with a canonical). It redirects with the page and the tracking parameters (`utm_*`, `gclid`, … — `landingRedirect`,
   `trackingQuery`); a page past the end stays the 404 it is instead of a 308 to a 404 (stand:
   `/filament?polymer=PLA&gclid=abc` → `/filament/pla?gclid=abc`, `?f.polymer=PLA&page=50` → 404).
 - **Old addresses**: `redirectIfMoved` now has its own tests (`moved-route.server.test.ts`). Known gap: a moved

@@ -69,8 +69,24 @@ export function typedListingDecision(
 }
 
 /**
- * A narrowing exactly equal to a published landing is that landing (SEO matrix): the one
- * permanent redirect to it keeps the page and the visitor's attribution (`source` — the address
+ * A narrowing exactly equal to a published landing renders in place and names the landing's same
+ * page as its canonical. No `noindex` beside it: the two contradict each other, and the products
+ * are the same.
+ */
+export function landingCanonical(
+	categoryPath: string,
+	landingSlug: string,
+	page: number
+): TypedListingDecision {
+	return {
+		kind: 'render',
+		canonical: `${SITE_URL}${categoryPath}/${landingSlug}${page > 1 ? `?page=${page}` : ''}`
+	}
+}
+
+/**
+ * An old v1 filter address equal to a published landing goes straight to it (SEO matrix): the one
+ * permanent redirect keeps the page and the visitor's attribution (`source` — the address
  * asked for, or its legacy translation), as the other redirects of a listing do.
  */
 export function landingRedirect(
