@@ -25,7 +25,7 @@ import {
 	typedListingMetadata,
 	type TypedListing
 } from './typed-listing.server'
-import { landingRedirect, type TypedListingDecision } from './typed-indexing'
+import { landingCanonical, landingRedirect, type TypedListingDecision } from './typed-indexing'
 import type { PublicCategory } from './typed-catalog.types'
 
 type RawSearchParams = Record<string, string | string[] | undefined>
@@ -119,9 +119,11 @@ async function resolve(
 		landing ? { slug: landing.slug, pinned: pinnedOf(landing) } : null
 	)
 	const landings = landing ? null : await loadCategoryLandings(category._id)
-	// A narrowing exactly equal to a published landing is that landing: one permanent redirect
-	// (SEO matrix), whether the address used the typed or the legacy v1 query format.
-	// A page past the end stays the 404 it is (the landing lists the same products).
+	// A narrowing exactly equal to a published landing lists the same products. The visitor who
+	// ticked the filter stays on the listing, where it can be widened or removed (owner,
+	// 2026-12-29); search engines get the landing as the canonical. Only an old v1 address, which
+	// the filters never produce, is still redirected to the landing in its one hop.
+	// A page past the end stays the 404 it is.
 	const decision = listing.decision
 	const source =
 		decision.kind === 'redirect'
@@ -141,10 +143,13 @@ async function resolve(
 				)
 		)
 		if (match)
-			listing.decision = {
-				kind: 'redirect',
-				to: landingRedirect(`/${category.slug}`, match.slug, state.page, source)
-			}
+			listing.decision =
+				decision.kind === 'redirect'
+					? {
+							kind: 'redirect',
+							to: landingRedirect(`/${category.slug}`, match.slug, state.page, source)
+						}
+					: landingCanonical(`/${category.slug}`, match.slug, state.page)
 	}
 	return { listing, landings }
 }

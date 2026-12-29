@@ -13,13 +13,13 @@ import {
 
 /**
  * An old address of a moved category is one hop to its final page (P03, owner decision
- * 02.11.2026; SEO matrix «Старий URL — один hop до 200»): a filter equal to a landing goes straight
- * to the landing with its attribution, a page past the end is a 404 at the old address.
+ * 02.11.2026; SEO matrix «Старий URL — один hop до 200»): a filter equal to a landing keeps the
+ * filter and its attribution at the new address (owner, 2026-12-29), a page past the end is a 404 at the old address.
  */
 const STOREFRONT = 'http://127.0.0.1:19200'
 const keyed = () => ({ ...ADMIN, 'Idempotency-Key': crypto.randomUUID() })
 
-test('a moved category with a landing filter: one permanent redirect to the landing', async ({
+test('a moved category with a landing filter: one permanent redirect to the filtered listing', async ({
 	request
 }) => {
 	const category = await createCategory(request, {
@@ -70,7 +70,10 @@ test('a moved category with a landing filter: one permanent redirect to the land
 	const at = (path: string) => request.get(`${STOREFRONT}${path}`, { maxRedirects: 0 })
 	const landing = await at(`/e2e-plates?f.${material}=${encodeURIComponent('Скло')}&gclid=abc`)
 	expect(landing.status()).toBe(308)
-	expect(landing.headers().location).toBe('/e2e-dishes/glass?gclid=abc')
+	const target = new URL(landing.headers().location, STOREFRONT)
+	expect(target.pathname).toBe('/e2e-dishes')
+	expect(target.searchParams.get(`f.${material}`)).toBe('Скло')
+	expect(target.searchParams.get('gclid')).toBe('abc')
 	expect((await at(landing.headers().location)).status()).toBe(200)
 
 	const plain = await at('/e2e-plates?gclid=abc')

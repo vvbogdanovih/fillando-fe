@@ -484,7 +484,7 @@ asserts `router.replace` was never called.
 ## 8. Purchase conversion
 
 Always through `gtag()` from `common/lib/gtag.ts`, which pushes onto `window.dataLayer` — gtag.js
-may not have loaded yet (see the Analytics paragraph in `CLAUDE.md`).
+may not have loaded yet (see [analytics-consent.md](./analytics-consent.md)).
 
 Since 2026-11-16 the conversion is sent **whatever the cookie answer** (Consent Mode v2): the tag
 is always loaded and, without «Прийняти», reports it as a cookieless ping. Two things ride on the

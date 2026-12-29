@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Crumb } from '@/common/components/Breadcrumbs'
 import type { PublicCategory } from './typed-catalog.types'
 import { HUB_SECTIONS } from './catalog-hub'
+import { emptyFilters } from './typed-filters'
 
 /**
  * Category and group breadcrumbs when the ancestor path is too long to embed (Plan-0010 D06.4,
@@ -58,7 +59,7 @@ vi.mock('./TypedCatalogPage', async () => {
 		)
 	}
 })
-const { TypedRoute } = await import('./typed-route')
+const { TypedRoute, typedRouteDecision, typedRouteMetadata } = await import('./typed-route')
 
 afterEach(cleanup)
 beforeEach(() => {
@@ -174,6 +175,54 @@ const answer = (url: string) => {
 	if (url === '/categories/slug/filament') return { image: 'https://example.com/filament.png' }
 	return null
 }
+
+describe('a filter equal to a published landing (owner, 2026-12-29)', () => {
+	const filters = {
+		...emptyFilters(),
+		attributes: [{ key: 'finish', values: ['Luminous'] }]
+	}
+	const own = category({
+		slug: 'filament',
+		attribute_definitions: [
+			{ key: 'finish', label: 'Ефект', value_type: 'string', filter_enabled: true }
+		] as unknown as PublicCategory['attribute_definitions']
+	})
+	beforeEach(() => {
+		serverFetch.mockImplementation(async (url: string) =>
+			url === '/landings?category_id=c9'
+				? [{ slug: 'glow', h1: 'Філамент, що світиться', filters_v2: filters }]
+				: null
+		)
+	})
+	const listing = (page: number, decision: object) => ({
+		path: '/filament',
+		state: { filters, page, view: false },
+		response: { items: [], total: 30, page, limit: 24, facets: {} },
+		query: 'category_id=c9',
+		decision
+	})
+
+	it('stays on the listing, with the landing as its canonical', async () => {
+		const rendered = { kind: 'render', robots: { index: false, follow: true } }
+		loadTypedListing.mockImplementation(async () => listing(2, rendered))
+		const params = { 'f.finish': 'Luminous', page: '2' }
+		expect(await typedRouteDecision(own, params)).toBeNull()
+		const metadata = await typedRouteMetadata(own, params)
+		expect(metadata.alternates?.canonical).toMatch(/\/filament\/glow\?page=2$/)
+		expect(metadata.robots).toBeUndefined()
+	})
+
+	it('still sends an old v1 address straight to the landing', async () => {
+		loadTypedListing.mockImplementation(async () => ({
+			...listing(1, { kind: 'redirect', to: '/filament?f.finish=Luminous&gclid=abc' }),
+			state: null
+		}))
+		expect(await typedRouteDecision(own, { finish: 'Luminous', gclid: 'abc' })).toEqual({
+			kind: 'redirect',
+			to: '/filament/glow?gclid=abc'
+		})
+	})
+})
 
 describe('TypedRoute hub (Plan-0010 P20)', () => {
 	it('gives /catalog entry tiles, landing pills and the code intro instead of a product grid', async () => {
