@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { PencilIcon, Trash2Icon, PlusIcon, CheckCircle2Icon } from 'lucide-react'
+import { CopyIcon, PencilIcon, Trash2Icon, PlusIcon, CheckCircle2Icon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
@@ -13,6 +13,20 @@ import type { PaymentDetail } from '../payment-details.schema'
 
 function formatFullName(row: PaymentDetail) {
 	return [row.last_name, row.first_name, row.middle_name].filter(Boolean).join(' ')
+}
+
+/** The text the owner pastes into a chat with the buyer. */
+function formatForCopy(row: PaymentDetail) {
+	return [`ФОП ${formatFullName(row)}`, `IBAN ${row.iban}`, `ІПН/ЄДРПОУ ${row.edrpou}`].join('\n')
+}
+
+async function copyDetails(row: PaymentDetail) {
+	try {
+		await navigator.clipboard.writeText(formatForCopy(row))
+		toast.success('Реквізити скопійовано')
+	} catch {
+		toast.error('Не вдалося скопіювати')
+	}
 }
 
 interface PaymentDetailsListProps {
@@ -87,12 +101,12 @@ export const PaymentDetailsList = ({
 							<table className='w-full min-w-[720px] border-collapse text-left text-sm'>
 								<thead>
 									<tr className='border-b border-gray-200 bg-gray-50 text-xs font-medium tracking-wide text-gray-500 uppercase'>
-										<th className='px-4 py-3 sm:px-6'>ПІБ</th>
-										<th className='px-4 py-3'>IBAN</th>
-										<th className='px-4 py-3'>ЄДРПОУ</th>
-										<th className='px-4 py-3'>Банк</th>
-										<th className='px-4 py-3'>Статус</th>
-										<th className='px-4 py-3 text-right sm:px-6'>Дії</th>
+										<th className='py-3 pr-3 pl-4 sm:pl-6'>ПІБ</th>
+										<th className='px-3 py-3'>IBAN</th>
+										<th className='px-3 py-3'>ЄДРПОУ</th>
+										<th className='px-3 py-3'>Банк</th>
+										<th className='px-3 py-3'>Статус</th>
+										<th className='py-3 pr-4 pl-3 text-right sm:pr-6'>Дії</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -105,10 +119,10 @@ export const PaymentDetailsList = ({
 													editingId === row._id ? 'bg-gray-50' : ''
 												}`}
 											>
-												<td className='min-w-[160px] px-4 py-3 font-medium text-gray-900 sm:px-6'>
+												<td className='min-w-[160px] py-3 pr-3 pl-4 font-medium text-gray-900 sm:pl-6'>
 													{formatFullName(row)}
 												</td>
-												<td className='px-4 py-3'>
+												<td className='px-3 py-3'>
 													<code
 														className='text-xs text-gray-700 sm:text-sm'
 														title={row.iban}
@@ -116,18 +130,18 @@ export const PaymentDetailsList = ({
 														{row.iban}
 													</code>
 												</td>
-												<td className='px-4 py-3 text-gray-800'>
+												<td className='px-3 py-3 text-gray-800'>
 													{row.edrpou}
 												</td>
 												<td
-													className='max-w-[160px] px-4 py-3 text-gray-800'
+													className='max-w-[160px] px-3 py-3 text-gray-800'
 													title={row.bank_name}
 												>
 													<span className='line-clamp-2'>
 														{row.bank_name}
 													</span>
 												</td>
-												<td className='px-4 py-3'>
+												<td className='px-3 py-3'>
 													{active ? (
 														<Badge
 															variant='default'
@@ -142,7 +156,7 @@ export const PaymentDetailsList = ({
 														</span>
 													)}
 												</td>
-												<td className='px-4 py-3 text-right sm:px-6'>
+												<td className='py-3 pr-4 pl-3 text-right sm:pr-6'>
 													<div className='flex items-center justify-end gap-1'>
 														{!active && (
 															<Button
@@ -157,6 +171,15 @@ export const PaymentDetailsList = ({
 																Зробити активними
 															</Button>
 														)}
+														<Button
+															size='icon-sm'
+															variant='ghost'
+															onClick={() => void copyDetails(row)}
+															title='Скопіювати реквізити'
+															aria-label='Скопіювати реквізити'
+														>
+															<CopyIcon className='size-3.5' />
+														</Button>
 														<Button
 															size='sm'
 															variant='outline'
