@@ -15,9 +15,16 @@ function formatFullName(row: PaymentDetail) {
 	return [row.last_name, row.first_name, row.middle_name].filter(Boolean).join(' ')
 }
 
-/** The text the owner pastes into a chat with the buyer. */
+/**
+ * The text the owner pastes into Telegram. Backticks become monospace once the message is sent,
+ * so the buyer copies the IBAN or the tax id with one tap.
+ */
 function formatForCopy(row: PaymentDetail) {
-	return [`ФОП ${formatFullName(row)}`, `IBAN ${row.iban}`, `ІПН/ЄДРПОУ ${row.edrpou}`].join('\n')
+	return [
+		`ФОП ${formatFullName(row)}`,
+		`IBAN \`${row.iban}\``,
+		`ІПН/ЄДРПОУ \`${row.edrpou}\``
+	].join('\n')
 }
 
 async function copyDetails(row: PaymentDetail) {
