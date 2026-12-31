@@ -44,8 +44,8 @@ export const PaymentProviders = ({ provider }: PaymentProvidersProps) => {
 
 	return (
 		// The list is capped along the left edge, like «Користувачі»; the form opens right beside it.
-		<div className='flex h-full min-h-0 bg-white'>
-			<div className={`max-w-6xl min-w-0 shrink-0 ${isPanelOpen ? 'flex-1' : 'w-full'}`}>
+		<div className='flex h-full min-h-0'>
+			<div className={`max-w-7xl min-w-0 shrink-0 ${isPanelOpen ? 'flex-1' : 'w-full'}`}>
 				{isLoading ? (
 					<div className='flex h-full items-center justify-center text-sm text-gray-500'>
 						Завантаження…
@@ -71,7 +71,7 @@ export const PaymentProviders = ({ provider }: PaymentProvidersProps) => {
 			</div>
 
 			{isPanelOpen && (
-				<div className='w-full max-w-md shrink-0 border-l border-gray-200'>
+				<div className='w-full max-w-md shrink-0 border-x border-gray-200'>
 					<PaymentProviderForm
 						key={panel.mode === 'edit' ? panel.record._id : 'create'}
 						provider={provider}
